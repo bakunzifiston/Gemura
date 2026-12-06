@@ -1,0 +1,46 @@
+<?php
+
+return [
+    'skip_to_content' => 'Skip to content',
+    'navigation' => 'Main navigation',
+    'open_menu' => 'Open menu',
+    'collapse_menu' => 'Collapse menu',
+    'expand_menu' => 'Expand menu',
+    'account' => 'Account',
+    'choose_account' => 'Choose an account',
+    'close' => 'Close',
+    'search' => 'Search',
+    'all' => 'All',
+    'view_all' => 'View all',
+    'fix_errors' => 'Please correct the highlighted fields.',
+    'support_banner' => 'Support session: read-only access until :time.',
+    'actions' => [
+        'create' => 'Create',
+        'edit' => 'Edit',
+        'delete' => 'Delete',
+        'save' => 'Save',
+        'cancel' => 'Cancel',
+        'view' => 'View',
+        'add' => 'Add',
+        'filter' => 'Filter',
+        'clear' => 'Clear',
+    ],
+    'confirm' => [
+        'title' => 'Delete this record?',
+        'body' => 'This action cannot be undone.',
+    ],
+    'empty' => [
+        'title' => 'Nothing here yet',
+        'body' => 'There are no records to show.',
+        'filtered' => 'No records match your search or filters.',
+    ],
+    'messages' => [
+        'created' => 'Record created.',
+        'updated' => 'Record updated.',
+        'deleted' => 'Record deleted.',
+        'delete_blocked' => 'This record cannot be deleted.',
+    ],
+    'yes' => 'Yes',
+    'no' => 'No',
+    'breadcrumb' => 'Breadcrumb',
+];

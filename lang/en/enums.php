@@ -1,0 +1,181 @@
+<?php
+
+return [
+    'FarmStatus' => [
+        'active' => 'Active',
+        'inactive' => 'Inactive',
+        'archived' => 'Archived',
+    ],
+    'AnimalGender' => [
+        'male' => 'Male',
+        'female' => 'Female',
+    ],
+    'AnimalSource' => [
+        'born_on_farm' => 'Born on farm',
+        'purchased' => 'Purchased',
+        'donated' => 'Donated',
+        'other' => 'Other',
+    ],
+    'AnimalStatus' => [
+        'active' => 'Active',
+        'lactating' => 'Lactating',
+        'dry' => 'Dry',
+        'pregnant' => 'Pregnant',
+        'sick' => 'Sick',
+        'sold' => 'Sold',
+        'dead' => 'Dead',
+        'culled' => 'Culled',
+    ],
+    'HealthEventType' => [
+        'vaccination' => 'Vaccination',
+        'treatment' => 'Treatment',
+        'deworming' => 'Deworming',
+        'examination' => 'Examination',
+        'surgery' => 'Surgery',
+        'injury' => 'Injury',
+        'illness' => 'Illness',
+        'other' => 'Other',
+    ],
+    'BreedingMethod' => [
+        'natural' => 'Natural service',
+        'artificial_insemination' => 'Artificial insemination',
+    ],
+    'BreedingOutcome' => [
+        'pregnant' => 'Pregnant',
+        'not_pregnant' => 'Not pregnant',
+        'unknown' => 'Unknown',
+    ],
+    'CalvingOutcome' => [
+        'live' => 'Live birth',
+        'stillborn' => 'Stillborn',
+        'aborted' => 'Aborted',
+    ],
+    'PoultryFlockStatus' => [
+        'active' => 'Active',
+        'closed' => 'Closed',
+        'archived' => 'Archived',
+    ],
+    'PigBatchStatus' => [
+        'active' => 'Active',
+        'closed' => 'Closed',
+        'archived' => 'Archived',
+    ],
+    'FlockMovementType' => [
+        'intake' => 'Intake',
+        'sale' => 'Sale',
+        'transfer_out' => 'Transfer out',
+        'transfer_in' => 'Transfer in',
+        'adjustment' => 'Adjustment',
+    ],
+    'FarmProductionMode' => [
+        'dairy' => 'Dairy',
+        'meat' => 'Meat',
+        'eggs' => 'Eggs',
+        'breeding' => 'Breeding',
+    ],
+    'MilkSaleStatus' => [
+        'pending' => 'Pending',
+        'accepted' => 'Accepted',
+        'rejected' => 'Rejected',
+        'cancelled' => 'Cancelled',
+        'deleted' => 'Deleted',
+    ],
+    'RelationshipStatus' => [
+        'active' => 'Active',
+        'inactive' => 'Inactive',
+    ],
+    'MccDeliverySourceType' => [
+        'direct' => 'Direct (farmer)',
+        'umucunda_a' => 'Route operator A',
+        'umucunda_b' => 'Route operator B',
+    ],
+    'MccMilkManifestStatus' => [
+        'draft' => 'Draft',
+        'submitted' => 'Submitted',
+        'accepted' => 'Accepted',
+        'rejected' => 'Rejected',
+        'superseded' => 'Superseded',
+    ],
+    'MccMilkTestOutcome' => [
+        'pending' => 'Pending',
+        'accepted' => 'Accepted',
+        'rejected' => 'Rejected',
+    ],
+    'MccSourceResolutionStatus' => [
+        'unresolved' => 'Unresolved',
+        'resolved' => 'Resolved',
+        'secondary_test' => 'Secondary test',
+        'frozen' => 'Frozen',
+        'auto_zero' => 'Auto zero',
+    ],
+    'WalletType' => [
+        'saving' => 'Saving',
+        'regular' => 'Regular',
+    ],
+    'WalletStatus' => [
+        'active' => 'Active',
+        'inactive' => 'Inactive',
+    ],
+    'ProductStatus' => [
+        'active' => 'Active',
+        'inactive' => 'Inactive',
+        'out_of_stock' => 'Out of stock',
+    ],
+    'OrderStatus' => [
+        'pending' => 'Pending',
+        'processing' => 'Processing',
+        'shipped' => 'Shipped',
+        'delivered' => 'Delivered',
+        'cancelled' => 'Cancelled',
+        'returned' => 'Returned',
+    ],
+    'InventoryMovementType' => [
+        'sale_out' => 'Sale',
+        'adjustment_in' => 'Adjustment (+)',
+        'adjustment_out' => 'Adjustment (−)',
+        'purchase_in' => 'Purchase',
+        'transfer_in' => 'Transfer in',
+        'transfer_out' => 'Transfer out',
+    ],
+    'InventoryMovementReferenceType' => [
+        'inventory_sale' => 'Sale',
+        'stock_adjustment' => 'Stock adjustment',
+        'purchase' => 'Purchase',
+        'transfer' => 'Transfer',
+    ],
+    'InventorySaleBuyerType' => [
+        'supplier' => 'Supplier',
+        'customer' => 'Customer',
+        'other' => 'Other',
+    ],
+    'InventorySalePaymentStatus' => [
+        'paid' => 'Paid',
+        'partial' => 'Partly paid',
+        'unpaid' => 'Unpaid',
+    ],
+    'FeedPostStatus' => [
+        'active' => 'Active',
+        'inactive' => 'Hidden',
+        'deleted' => 'Deleted',
+    ],
+    'AccountStatus' => [
+        'active' => 'Active',
+        'inactive' => 'Inactive',
+    ],
+    'UserAccountStatus' => [
+        'active' => 'Active',
+        'inactive' => 'Inactive',
+    ],
+    'MccOnboardingReviewStatus' => [
+        'pending' => 'Pending',
+        'approved' => 'Approved',
+        'rejected' => 'Rejected',
+        'needs_changes' => 'Needs changes',
+    ],
+    'SupplierTransferStatus' => [
+        'submitted' => 'Submitted',
+        'accepted' => 'Accepted',
+        'partially_accepted' => 'Partially accepted',
+        'rejected' => 'Rejected',
+    ],
+];

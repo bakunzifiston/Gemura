@@ -1,0 +1,27 @@
+<?php
+
+return [
+    'new_journal' => 'New journal entry',
+    'lines' => 'Lines',
+    'account' => 'Account',
+    'debit' => 'Debit',
+    'credit' => 'Credit',
+    'balance' => 'Balance',
+    'totals' => 'Totals',
+    'balanced' => 'Balanced',
+    'unbalanced' => 'Debits and credits differ',
+    'add_line' => 'Add line',
+    'post' => 'Post entry',
+    'posted' => 'Entry posted.',
+    'reversed' => 'Entry reversed.',
+    'reverse' => 'Reverse entry',
+    'reverse_reason' => 'Reason for the reversal',
+    'is_reversal' => 'This entry reverses another one.',
+    'was_reversed' => 'This entry has been reversed.',
+    'trial_balance' => 'Trial balance',
+    'export_csv' => 'Export CSV',
+    'from' => 'From',
+    'to' => 'To',
+    'opening' => 'Opening balance',
+    'closing' => 'Closing balance',
+];

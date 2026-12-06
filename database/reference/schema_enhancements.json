@@ -1,0 +1,15 @@
+{
+    "_comment": "Additive deviations from the source schema. Everything listed here is removed before comparing with schema_manifest.json and is asserted to exist exactly as declared. Rationale: docs/database/SCHEMA_ENHANCEMENT_PLAN.md.",
+    "accounting_transactions": {
+        "id": "ENH-1",
+        "columns": {
+            "account_id": {"type": "uuid", "not_null": false, "default": null}
+        },
+        "constraints": {
+            "accounting_transactions_account_id_fkey": "FOREIGN KEY (account_id) REFERENCES accounts(id) ON UPDATE CASCADE ON DELETE RESTRICT"
+        },
+        "indexes": {
+            "accounting_transactions_account_id_idx": "CREATE INDEX accounting_transactions_account_id_idx ON public.accounting_transactions USING btree (account_id)"
+        }
+    }
+}
