@@ -4,8 +4,22 @@
 // "ijambo ry'ibanga" (password), "imeyili" (e-mail), "telefoni" (phone).
 return [
     'app_name' => 'Gemura',
+    'brand' => [
+        'headline' => 'Gukusanya amata byoroshye.',
+        'sub' => 'Urubuga rumwe rw\'inzuri, ibigo bikusanya amata, imari n\'isoko.',
+        'p1' => 'Andika amata ukurikirane buri litiro kuva ku nzuri kugeza ku kigo',
+        'p2' => 'Gucunga abatanga amata, imishahara, ububiko n\'ubwishyu',
+        'p3' => 'Raporo, ibyoherezwa n\'ibibaho by\'ikipe yawe',
+        'copy' => 'Gemura Milk Collection Services',
+    ],
     'language' => 'Ururimi',
     'login' => [
+        'secure' => 'Kwinjira bifite umutekano',
+        'show' => 'Erekana ijambo ry\'ibanga',
+        'hide' => 'Hisha ijambo ry\'ibanga',
+        'signing_in' => 'Kwinjira…',
+        'welcome' => 'Murakaza neza',
+        'help' => 'Mukeneye ubufasha? Mubaze umuyobozi wa konti yanyu.',
         'title' => 'Injira',
         'subtitle' => 'Koresha nimero yawe ya telefoni cyangwa imeyili.',
         'identifier' => 'Nimero ya telefoni cyangwa imeyili',

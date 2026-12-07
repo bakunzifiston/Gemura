@@ -105,6 +105,40 @@ abstract class Resource
         return 'platform.reference_data.manage';
     }
 
+    /** Route name of a dedicated edit page that replaces the generic edit form (takes the record id). */
+    public function editRoute(): ?string
+    {
+        return null;
+    }
+
+    /** Blade partial rendered above the list (tabs, summaries) with the data of indexData(). */
+    public function indexPartial(): ?string
+    {
+        return null;
+    }
+
+    /** @return array<string, mixed> */
+    public function indexData(): array
+    {
+        return [];
+    }
+
+    /**
+     * Extra buttons next to "create" on the list page.
+     *
+     * @return list<array{label: string, route: string, icon: string}>
+     */
+    public function indexLinks(): array
+    {
+        return [];
+    }
+
+    /** Text of the "create" button on the list page. */
+    public function createLabel(): string
+    {
+        return __('crud.actions.create');
+    }
+
     public function title(Model $record): string
     {
         foreach (['name', 'tag_number', 'code'] as $column) {

@@ -46,4 +46,21 @@ return [
         'loan_repayment' => 'Loan repayment',
         'inventory_debt' => 'Inventory debt',
     ],
+    'party_role' => [
+        'supplier' => 'Supplier',
+        'customer' => 'Customer',
+    ],
+    'sale_direction' => [
+        'sold' => 'Sold',
+        'bought' => 'Bought',
+    ],
+    'payment_state' => [
+        'paid' => 'Paid',
+        'partial' => 'Partly paid',
+        'unpaid' => 'Unpaid',
+    ],
+    'credit_state' => [
+        'credited' => 'Credited',
+        'pending' => 'Not credited',
+    ],
 ];

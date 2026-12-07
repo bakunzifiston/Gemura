@@ -15,6 +15,7 @@ return [
     'fix_errors' => 'Please correct the highlighted fields.',
     'support_banner' => 'Support session: read-only access until :time.',
     'actions' => [
+        'actions' => 'Actions',
         'create' => 'Create',
         'edit' => 'Edit',
         'delete' => 'Delete',

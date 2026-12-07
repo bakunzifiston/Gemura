@@ -2,6 +2,7 @@
 
 namespace App\Crud\Definitions;
 
+use App\Authorization\ActiveAccountContext;
 use App\Crud\Field;
 use App\Crud\Resource;
 use App\Enums\MilkSaleStatus;
@@ -49,27 +50,44 @@ class MilkSaleResource extends Resource
     {
         return [
             Field::datetime('sale_at')->required()->rules(['before_or_equal:'.now()->addHour()->toDateTimeString()]),
-            Field::relation('supplier_account_id', 'supplierAccount', Account::class)->required()->immutable()->scopedBy(fn ($q) => Counterparties::scopeReachable($q)),
-            Field::relation('customer_account_id', 'customerAccount', Account::class)->required()->immutable()->scopedBy(fn ($q) => Counterparties::scopeReachable($q)),
+            // The list shows ONE account per row (the other party) and whether we sold or bought.
+            Field::computed('counterparty')->hideOnShow(),
+            Field::computed('sale_direction')->hideOnShow(),
+            Field::relation('supplier_account_id', 'supplierAccount', Account::class)->required()->immutable()->hideOnIndex()->notFilterable()->scopedBy(fn ($q) => Counterparties::scopeReachable($q)),
+            Field::relation('customer_account_id', 'customerAccount', Account::class)->required()->immutable()->hideOnIndex()->notFilterable()->scopedBy(fn ($q) => Counterparties::scopeReachable($q)),
             Field::decimal('quantity', 10, 2, 0.01, 1000000)->required(),
             Field::decimal('unit_price', 10, 2, 0, 1000000),
-            Field::computed('total_amount', 'decimal'),
+            Field::computed('total_amount', 'decimal')->hideOnShow(),
             Field::enum('status', MilkSaleStatus::class)->hideOnForm(),
-            Field::text('payment_status', 20)->hideOnForm(),
+            Field::text('payment_status', 20)->hideOnForm()->hideOnIndex()->hideOnShow(),
+            Field::computed('payment_state')->hideOnShow(),
             Field::decimal('amount_paid', 10, 2)->hideOnForm(),
-            Field::computed('outstanding', 'decimal'),
-            Field::relation('milk_production_id', 'milkProduction', MilkProduction::class, 'production_date')->hideOnIndex(),
-            Field::relation('animal_id', 'animal', Animal::class, 'tag_number')->hideOnIndex(),
-            Field::relation('mcc_gate_delivery_id', 'mccGateDelivery', MccGateDelivery::class, 'arrived_at')->hideOnIndex()->immutable(),
-            Field::relation('mcc_manifest_line_id', 'mccManifestLine', MccManifestLine::class, 'container_id')->hideOnIndex()->immutable(),
+            Field::computed('outstanding', 'decimal')->hideOnShow(),
+            Field::relation('milk_production_id', 'milkProduction', MilkProduction::class, 'production_date')->hideOnIndex()->notFilterable(),
+            Field::relation('animal_id', 'animal', Animal::class, 'tag_number')->hideOnIndex()->hideOnForm()->notFilterable(), // milk is sold per delivery, not per animal; the column is kept for existing data
+            Field::relation('mcc_gate_delivery_id', 'mccGateDelivery', MccGateDelivery::class, 'arrived_at')->hideOnIndex()->notFilterable()->immutable(),
+            Field::relation('mcc_manifest_line_id', 'mccManifestLine', MccManifestLine::class, 'container_id')->hideOnIndex()->notFilterable()->immutable(),
             Field::textarea('notes'),
         ];
     }
 
     public function customizeQuery(Builder $query): Builder
     {
-        return $query->select('milk_sales.*')->selectRaw('milk_sales.quantity * milk_sales.unit_price as total_amount')
-            ->selectRaw("case when milk_sales.status = 'accepted' then milk_sales.quantity * milk_sales.unit_price - milk_sales.amount_paid end as outstanding");
+        $active = app(ActiveAccountContext::class)->requireAccountId();
+        $total = MilkSale::TOTAL_SQL;
+
+        $query->select('milk_sales.*')->where('milk_sales.status', '!=', 'deleted')
+            ->selectRaw("{$total} as total_amount")
+            ->selectRaw("case when milk_sales.status = 'accepted' then {$total} - milk_sales.amount_paid end as outstanding")
+            ->selectRaw("case when milk_sales.supplier_account_id = ? then 'sold' else 'bought' end as sale_direction", [$active])
+            ->selectRaw("case when milk_sales.status <> 'accepted' then null when milk_sales.amount_paid >= {$total} then 'paid' when milk_sales.amount_paid > 0 then 'partial' else 'unpaid' end as payment_state")
+            ->selectRaw('(select a.name from accounts a where a.id = case when milk_sales.supplier_account_id = ? then milk_sales.customer_account_id else milk_sales.supplier_account_id end) as counterparty', [$active]);
+
+        return match (request()->query('direction')) {
+            'sold' => $query->where('milk_sales.supplier_account_id', $active),
+            'bought' => $query->where('milk_sales.customer_account_id', $active),
+            default => $query,
+        };
     }
 
     public function title(Model $record): string
@@ -82,6 +100,29 @@ class MilkSaleResource extends Resource
         return app(MilkSaleService::class);
     }
 
+    public function createLink(): ?array
+    {
+        return ['route' => 'milk-sales.new', 'ability' => 'create'];
+    }
+
+    public function createLabel(): string
+    {
+        return __('dairy.sale_new.button');
+    }
+
+    public function indexPartial(): ?string
+    {
+        return 'dairy.milk-sales-tabs';
+    }
+
+    public function indexData(): array
+    {
+        $active = app(ActiveAccountContext::class)->requireAccountId();
+        $c = MilkSale::query()->where('status', '!=', 'deleted')->selectRaw('count(*) filter (where supplier_account_id = ?) as sold, count(*) filter (where customer_account_id = ?) as bought', [$active, $active])->first();
+
+        return ['sold' => (int) $c->sold, 'bought' => (int) $c->bought, 'direction' => request()->query('direction')];
+    }
+
     public function showPartial(): ?string
     {
         return 'dairy.sale';
@@ -90,8 +131,8 @@ class MilkSaleResource extends Resource
     public function showData(Model $record): array
     {
         return [
-            'total' => bcmul((string) $record->quantity, (string) $record->unit_price, 2),
-            'outstanding' => bcsub(bcmul((string) $record->quantity, (string) $record->unit_price, 2), (string) $record->amount_paid, 2),
+            'total' => MilkSale::lineTotal($record->quantity, $record->unit_price),
+            'outstanding' => bcsub(MilkSale::lineTotal($record->quantity, $record->unit_price), (string) $record->amount_paid, 2),
             'payments' => $record->payment_history ?? [],
             'methods' => MilkSaleService::METHODS,
             'transitions' => MilkSaleService::allowedTransitions($record),

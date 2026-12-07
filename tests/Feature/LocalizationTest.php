@@ -119,6 +119,10 @@ class LocalizationTest extends TestCase
                 preg_match_all("/(?<![\\w>])(?:__|trans|@lang)\\(\\s*'([a-z_]+(?:\\.[a-z_0-9\\-]+)+)'/", file_get_contents($file->getPathname()), $m);
 
                 foreach (array_unique($m[1]) as $key) {
+                    if (str_ends_with($key, '_') || str_ends_with($key, '.')) {
+                        continue; // a prefix that is completed at run time
+                    }
+
                     foreach (['en', 'rw'] as $locale) {
                         if (! trans()->hasForLocale($key, $locale)) {
                             $missing[] = "{$locale}: {$key}";

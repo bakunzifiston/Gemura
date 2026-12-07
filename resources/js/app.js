@@ -29,7 +29,7 @@ function chartOptions(type) {
         interaction: { mode: 'index', intersect: false },
         plugins: {
             legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 8, padding: 16 } },
-            tooltip: { backgroundColor: '#0f172a', padding: 10, cornerRadius: 8, titleFont: { weight: '600' }, boxPadding: 4 },
+            tooltip: { backgroundColor: '#052f6b', padding: 10, cornerRadius: 8, titleFont: { weight: '600' }, boxPadding: 4 },
         },
     };
 

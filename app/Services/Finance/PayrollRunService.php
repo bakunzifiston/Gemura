@@ -112,7 +112,7 @@ class PayrollRunService
             ->whereBetween('sale_at', [$start, $end])->get(['supplier_account_id', 'quantity', 'unit_price']);
 
         foreach ($sales as $sale) {
-            $line = bcmul((string) $sale->quantity, (string) $sale->unit_price, 2);
+            $line = MilkSale::lineTotal($sale->quantity, $sale->unit_price);
             $out[$sale->supplier_account_id] ??= ['gross' => '0.00', 'count' => 0];
             $out[$sale->supplier_account_id]['gross'] = bcadd($out[$sale->supplier_account_id]['gross'], $line, 2);
             $out[$sale->supplier_account_id]['count']++;

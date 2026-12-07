@@ -31,8 +31,10 @@ use App\Services\Farm\HealthReminderService;
 use App\Services\Market\MarketplaceService;
 use App\Support\StatusTone;
 use Carbon\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 
 /**
  * Builds the dashboard of the signed-in user. Nothing is role-named: every block is gated by the permission it needs,
@@ -81,6 +83,7 @@ class DashboardService
             $mcc ? $this->farm() : $this->mcc();
             $this->finance();
             $this->inventory();
+            $this->pendingSales();
         }
 
         $this->alerts();
@@ -123,19 +126,19 @@ class DashboardService
         }
 
         if ($this->primary === 'farm' && $this->can('view_sales')) {
-            $owed = MilkSale::query()->where('status', 'accepted')->where('supplier_account_id', $active)->selectRaw('coalesce(sum(quantity * unit_price - amount_paid), 0) as o')->value('o');
+            $owed = MilkSale::query()->where('status', 'accepted')->where('supplier_account_id', $active)->selectRaw('coalesce(sum(round(quantity * unit_price, 2) - amount_paid), 0) as o')->value('o');
             $this->kpi('dashboard.kpi.owed_to_you', $this->money($owed), 'wallet', route('milk-sales.index'));
 
             $months = $this->months();
             $rows = MilkSale::query()->where('status', 'accepted')->where('sale_at', '>=', now()->startOfMonth()->subMonths(5))
-                ->selectRaw("to_char(sale_at, 'YYYY-MM') as m, sum(case when supplier_account_id = ? then quantity * unit_price else 0 end) as sold", [$active])->groupBy('m')->pluck('sold', 'm');
+                ->selectRaw("to_char(sale_at, 'YYYY-MM') as m, sum(case when supplier_account_id = ? then round(quantity * unit_price, 2) else 0 end) as sold", [$active])->groupBy('m')->pluck('sold', 'm');
             $this->chart('sales', 'dashboard.charts.sales', 'dashboard.charts.sales_hint', 'bar', $months->all(), [['label' => 'dashboard.kpi.sold', 'data' => $months->map(fn ($m) => round((float) ($rows[$m] ?? 0), 2))->all()]], $rows->isEmpty());
 
             $recent = MilkSale::query()->join('accounts as a', 'a.id', '=', 'milk_sales.customer_account_id')->where('milk_sales.supplier_account_id', $active)
                 ->orderByDesc('milk_sales.sale_at')->limit(5)->get(['milk_sales.id', 'milk_sales.sale_at', 'milk_sales.status', 'milk_sales.quantity', 'milk_sales.unit_price', 'a.name as customer']);
             $this->list('recent-sales', 'dashboard.lists.recent_sales', route('milk-sales.index'), 'dashboard.empty.sales', $recent->map(fn ($s) => [
                 'primary' => $s->customer, 'secondary' => Carbon::parse($s->sale_at)->format('Y-m-d').' · '.number_format((float) $s->quantity, 1).' L',
-                'meta' => $this->money((float) $s->quantity * (float) $s->unit_price), 'badge' => $this->badge('MilkSaleStatus', $s->status), 'href' => route('milk-sales.show', $s->id),
+                'meta' => $this->money(MilkSale::lineTotal($s->quantity, $s->unit_price)), 'badge' => $this->badge('MilkSaleStatus', $s->status), 'href' => route('milk-sales.show', $s->id),
             ])->all());
         }
 
@@ -179,6 +182,12 @@ class DashboardService
             $this->kpi('dashboard.kpi.received_30d', number_format((float) $rows->sum(), 0).' L', 'truck', route('gate-deliveries.index'), __('dashboard.kpi.deliveries', ['count' => MccGateDelivery::query()->where('arrived_at', '>=', now()->subDays(29)->startOfDay())->count()]));
             $this->chart('received', 'dashboard.charts.received', 'dashboard.charts.received_hint', 'line', $days->map(fn ($d) => Carbon::parse($d)->translatedFormat('d M'))->all(), [['label' => 'dashboard.kpi.litres', 'data' => $days->map(fn ($d) => round((float) ($rows[$d] ?? 0), 2))->all()]], $rows->isEmpty());
 
+            $uncredited = MccGateDelivery::query()->where('mcc_account_id', $active)->whereNotExists(fn ($q) => $q->select(DB::raw(1))->from('mcc_credit_events as c')->whereColumn('c.mcc_gate_delivery_id', 'mcc_gate_deliveries.id'))->count();
+
+            if ($uncredited > 0) {
+                $this->alert('info', __('dashboard.alerts.uncredited', ['count' => $uncredited]), route('gate-deliveries.index'));
+            }
+
             $manifests = MccMilkManifest::query()->orderByDesc('created_at')->limit(5)->get(['id', 'manifest_ref', 'status', 'created_at']);
             $this->list('manifests', 'dashboard.lists.manifests', route('manifests.index'), 'dashboard.empty.manifests', $manifests->map(fn ($m) => [
                 'primary' => $m->manifest_ref ?: substr($m->id, 0, 8), 'secondary' => $m->created_at->format('Y-m-d H:i'), 'meta' => null, 'badge' => $this->badge('MccMilkManifestStatus', $m->status instanceof \BackedEnum ? $m->status->value : $m->status), 'href' => route('manifests.show', $m->id),
@@ -192,7 +201,7 @@ class DashboardService
         }
 
         if ($buys && $this->can('view_sales')) {
-            $owed = MilkSale::query()->where('status', 'accepted')->where('customer_account_id', $active)->selectRaw('coalesce(sum(quantity * unit_price - amount_paid), 0) as o')->value('o');
+            $owed = MilkSale::query()->where('status', 'accepted')->where('customer_account_id', $active)->selectRaw('coalesce(sum(round(quantity * unit_price, 2) - amount_paid), 0) as o')->value('o');
             $this->kpi('dashboard.kpi.owed_to_suppliers', $this->money($owed), 'wallet', route('milk-sales.index'));
 
             $months = $this->months();
@@ -274,11 +283,25 @@ class DashboardService
         }
     }
 
+    /** Milk sales recorded by a supplier that wait for THIS account's decision. */
+    private function pendingSales(): void
+    {
+        if (! $this->can('update_sales')) {
+            return;
+        }
+
+        $count = MilkSale::query()->where('status', 'pending')->where('customer_account_id', $this->accountId())->count();
+
+        if ($count > 0) {
+            $this->alert('warning', __('dashboard.alerts.pending_sales', ['count' => $count]), route('milk-sales.index', ['direction' => 'bought']));
+        }
+    }
+
     private function community(): void
     {
         $posts = FeedPost::query()->with('user:id,first_name,last_name')->where('status', 'active')->orderByDesc('created_at')->limit(3)->get();
         $this->list('community', 'dashboard.lists.community', route('feed.index'), 'dashboard.empty.community', $posts->map(fn ($p) => [
-            'primary' => \Illuminate\Support\Str::limit((string) ($p->content ?: __('community.image')), 80), 'secondary' => $p->user?->first_name.' '.mb_substr((string) $p->user?->last_name, 0, 1).'. · '.$p->created_at->format('Y-m-d'),
+            'primary' => Str::limit((string) ($p->content ?: __('community.image')), 80), 'secondary' => $p->user?->first_name.' '.mb_substr((string) $p->user?->last_name, 0, 1).'. · '.$p->created_at->format('Y-m-d'),
             'meta' => null, 'badge' => null, 'href' => route('feed.show', $p->id),
         ])->all());
     }
@@ -374,7 +397,7 @@ class DashboardService
         return app(ActiveAccountContext::class)->requireAccountId();
     }
 
-    /** @return \Illuminate\Support\Collection<int, string> last six months as YYYY-MM, oldest first */
+    /** @return Collection<int, string> last six months as YYYY-MM, oldest first */
     private function months()
     {
         return collect(range(5, 0))->map(fn ($i) => now()->startOfMonth()->subMonths($i)->format('Y-m'));
@@ -404,7 +427,7 @@ class DashboardService
      */
     private function chart(string $key, string $title, string $hint, string $type, array $labels, array $sets, bool $empty): void
     {
-        $palette = ['#047857', '#0369a1', '#d97706', '#7c3aed', '#be123c', '#475569'];
+        $palette = ['#024bad', '#37b5fa', '#f59e0b', '#0f766e', '#7c3aed', '#64748b'];
         $labels = array_map(fn ($l) => preg_match('/^\d{4}-\d{2}$/', $l) ? Carbon::createFromFormat('Y-m-d', $l.'-01')->translatedFormat('M Y') : $l, $labels);
         $this->charts[] = ['key' => $key, 'title' => __($title), 'hint' => __($hint), 'empty' => $empty, 'config' => ['type' => $type, 'data' => ['labels' => $labels, 'datasets' => array_map(fn ($s, $i) => [
             'label' => __($s['label']), 'data' => $s['data'], 'borderColor' => $type === 'doughnut' ? '#ffffff' : $palette[$i % 6],

@@ -83,6 +83,16 @@ abstract class AccountResourcePolicy
         return false;
     }
 
+    /**
+     * Relations the per-row checks read, so a list can eager-load them (no query per row).
+     *
+     * @return list<string>
+     */
+    public function eagerRelations(): array
+    {
+        return [];
+    }
+
     /** Does the active account have a stake in this record? (owner, or any party for shared records) */
     protected function visibleToActive(Model $resource): bool
     {

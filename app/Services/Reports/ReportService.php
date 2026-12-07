@@ -144,7 +144,7 @@ class ReportService
 
         $rows = MilkSale::query()->where('status', 'accepted')
             ->when($from, fn ($q) => $q->where('sale_at', '>=', $from))->when($to, fn ($q) => $q->where('sale_at', '<=', $to))
-            ->selectRaw("to_char(sale_at, 'YYYY-MM') as month, case when supplier_account_id = ? then 'sold' else 'bought' end as direction, count(*) as sales, sum(quantity) as litres, sum(quantity * unit_price) as amount, sum(amount_paid) as paid", [$active])
+            ->selectRaw("to_char(sale_at, 'YYYY-MM') as month, case when supplier_account_id = ? then 'sold' else 'bought' end as direction, count(*) as sales, sum(quantity) as litres, sum(round(quantity * unit_price, 2)) as amount, sum(amount_paid) as paid", [$active])
             ->groupBy('month', 'direction')->orderBy('month')->orderBy('direction')->get()
             ->map(fn ($r) => ['month' => $r->month, 'direction' => $r->direction, 'sales' => (int) $r->sales, 'litres' => bcadd((string) $r->litres, '0', 2), 'amount' => bcadd((string) $r->amount, '0', 2), 'paid' => bcadd((string) $r->paid, '0', 2), 'outstanding' => bcsub(bcadd((string) $r->amount, '0', 2), bcadd((string) $r->paid, '0', 2), 2)])->all();
 

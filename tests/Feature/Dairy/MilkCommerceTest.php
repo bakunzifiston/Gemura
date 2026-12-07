@@ -66,8 +66,10 @@ class MilkCommerceTest extends TestCase
         [$farm] = $this->dairyParty('Farm', self::FARMER_CODES);
         $this->unscoped(fn () => SupplierCustomer::query()->delete());
 
-        // A stranger is not reachable until a relationship exists, so the buyer cannot pick it from nowhere...
-        $this->postAs($mccUser, $mcc, 'supplier-relationships', ['supplier_account_id' => $farm->id, 'price_per_liter' => '450', 'relationship_status' => 'active'])->assertSessionHasErrors('supplier_account_id');
+        // The old free-form create form no longer exists; a supplier is added through the find-and-add flow (see RelationshipAddTest).
+        $this->postAs($mccUser, $mcc, 'supplier-relationships', ['supplier_account_id' => $farm->id, 'price_per_liter' => '450', 'relationship_status' => 'active'])->assertNotFound();
+        $this->inAccount($mccUser, $mcc)->post('/supplier-relationships/add', ['account_id' => $farm->id, 'direction' => 'supplier', 'price_per_liter' => '450'])->assertSessionHasNoErrors();
+        $this->assertSame(1, $this->unscoped(fn () => SupplierCustomer::query()->count()));
     }
 
     public function test_relationship_lifecycle_price_balance_and_visibility(): void
@@ -107,7 +109,7 @@ class MilkCommerceTest extends TestCase
 
         $page = $this->inAccount($w['mccUser'], $w['mcc'])->get('/milk-sales/create')->assertOk();
         $page->assertSee('Farmer Alice')->assertSee('Nyagatare MCC')->assertDontSee('Stranger');
-        $this->get('/supplier-relationships/create')->assertOk()->assertDontSee('Stranger');
+        $this->get('/supplier-relationships/add')->assertOk()->assertDontSee('Stranger');
     }
 
     // --------------------------------------------------------------------- sales

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\MilkSaleStatus;
 use App\Models\Concerns\BelongsToParties;
+use App\Services\Finance\Money;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -14,6 +15,15 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class MilkSale extends Model
 {
+    /** SQL expression of a sale's total (same rule as lineTotal()): quantity x price rounded half-up to 2 decimals. */
+    public const TOTAL_SQL = 'round(milk_sales.quantity * milk_sales.unit_price, 2)';
+
+    /** The total of a sale: quantity x unit price, rounded half-up to two decimals. Every screen, payment and payroll uses this. */
+    public static function lineTotal(string|float $quantity, string|float $unitPrice): string
+    {
+        return Money::round(bcmul((string) $quantity, (string) $unitPrice, 4));
+    }
+
     use BelongsToParties;
     use HasUuids;
 

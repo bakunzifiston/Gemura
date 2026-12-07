@@ -1,14 +1,19 @@
 @extends('layouts.app')
 @section('title', __("resources.{$resource->slug()}.title"))
 @section('content')
-    @php($createUrl = $canCreate ? route($resource->routeName('create')) : (($resource->createLink() && \Illuminate\Support\Facades\Gate::allows($resource->createLink()['ability'], $resource->model())) ? route($resource->createLink()['route']) : null))
+    @php($createUrl = ($resource->createLink() && \Illuminate\Support\Facades\Gate::allows($resource->createLink()['ability'], $resource->model())) ? route($resource->createLink()['route']) : ($canCreate ? route($resource->routeName('create')) : null))
     @php($filtered = $q !== '' || array_filter($filters))
     @php($listTitle = __("resources.{$resource->slug()}.title"))
     <x-ui.page-header :title="$listTitle">
         <x-slot:actions>
-            @if ($createUrl)<a href="{{ $createUrl }}" class="btn btn-primary"><x-ui.icon name="plus" class="size-4" />{{ __('crud.actions.create') }}</a>@endif
+            @foreach ($resource->indexLinks() as $link)<a href="{{ route($link['route']) }}" class="btn btn-secondary"><x-ui.icon :name="$link['icon']" class="size-4" />{{ $link['label'] }}</a>@endforeach
+            @if ($createUrl)<a href="{{ $createUrl }}" class="btn btn-primary"><x-ui.icon name="plus" class="size-4" />{{ $resource->createLabel() }}</a>@endif
         </x-slot:actions>
     </x-ui.page-header>
+
+    @if ($resource->indexPartial())
+        @include($resource->indexPartial(), ['extra' => $resource->indexData(), 'resource' => $resource])
+    @endif
 
     @if ($resource->searchable() || collect($resource->fields())->contains(fn ($f) => $f->filterable))
         <form method="GET" class="card mb-4 flex flex-wrap items-end gap-3 p-4" role="search">
@@ -43,15 +48,15 @@
     <div class="card overflow-hidden">
         @if ($rows->isEmpty())
             <x-ui.empty icon="inbox" :title="__('crud.empty.title')" :body="$filtered ? __('crud.empty.filtered') : __('crud.empty.body')">
-                @if ($createUrl && ! $filtered)<a href="{{ $createUrl }}" class="btn btn-primary mt-5"><x-ui.icon name="plus" class="size-4" />{{ __('crud.actions.create') }}</a>@endif
+                @if ($createUrl && ! $filtered)<a href="{{ $createUrl }}" class="btn btn-primary mt-5"><x-ui.icon name="plus" class="size-4" />{{ $resource->createLabel() }}</a>@endif
             </x-ui.empty>
         @else
             <div class="overflow-x-auto">
                 <table class="table">
                     <thead>
                         <tr>
-                            @foreach ($resource->indexFields() as $field)<th scope="col" @class(['text-right' => in_array($field->type, ['decimal', 'integer', 'computed'], true) && ! in_array($field->key, ['status'], true)])>{{ $presenter->label($resource, $field) }}</th>@endforeach
-                            <th scope="col"><span class="sr-only">{{ __('crud.actions.view') }}</span></th>
+                            @foreach ($resource->indexFields() as $field)<th scope="col" @class(['text-right' => in_array($field->type, ['decimal', 'integer'], true) || ($field->type === 'computed' && ($field->config['format'] ?? 'text') !== 'text')])>{{ $presenter->label($resource, $field) }}</th>@endforeach
+                            <th scope="col" class="table-sticky-end text-right">{{ __('crud.actions.actions') }}</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -59,15 +64,20 @@
                             <tr>
                                 @foreach ($resource->indexFields() as $field)
                                     @php($raw = $row->getAttribute($field->key))
-                                    <td @class(['text-right tabular-nums' => in_array($field->type, ['decimal', 'integer', 'computed'], true)])>
-                                        @if (in_array($field->type, ['enum', 'choice'], true) && \App\Support\StatusTone::isStatusField($field->key) && filled($raw))
+                                    <td @class(['whitespace-nowrap' => in_array($field->type, ['date', 'datetime'], true), 'text-right tabular-nums' => in_array($field->type, ['decimal', 'integer'], true) || ($field->type === 'computed' && ($field->config['format'] ?? 'text') !== 'text')])>
+                                        @if ($loop->first)
+                                            <x-ui.cell-icon :icon="\App\Support\ResourceIcon::for($resource->slug())" :text="$presenter->display($field, $row)">{{ $presenter->display($field, $row) }}</x-ui.cell-icon>
+                                        @elseif (\App\Support\StatusTone::isBadge($field->type, $field->key) && filled($raw))
                                             <x-ui.badge :tone="\App\Support\StatusTone::for($raw instanceof \BackedEnum ? $raw->value : (string) $raw)">{{ $presenter->display($field, $row) }}</x-ui.badge>
-                                        @else
+                                        @elseif (in_array($field->type, ['date', 'datetime', 'decimal', 'integer'], true) || ($field->type === 'computed' && ($field->config['format'] ?? 'text') !== 'text'))
                                             {{ $presenter->display($field, $row) }}
+                                        @else
+                                            @php($text = (string) $presenter->display($field, $row))
+                                            <span class="block max-w-56 truncate" title="{{ $text }}">{{ $text }}</span>
                                         @endif
                                     </td>
                                 @endforeach
-                                <td class="text-right"><a href="{{ route($resource->routeName('show'), $row->getKey()) }}" class="link inline-flex items-center gap-1">{{ __('crud.actions.view') }}<x-ui.icon name="chevron-right" class="size-3.5" /><span class="sr-only"> {{ $resource->title($row) }}</span></a></td>
+                                <td class="table-sticky-end whitespace-nowrap"><x-crud.row-actions :resource="$resource" :row="$row" /></td>
                             </tr>
                         @endforeach
                     </tbody>

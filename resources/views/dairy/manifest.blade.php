@@ -3,6 +3,7 @@
     <div class="card p-4"><p class="text-sm text-slate-500">{{ __('dairy.manifest.gate') }}</p><p class="mt-1 text-2xl font-semibold">{{ number_format((float) $extra['gate'], 3) }}</p></div>
     <div class="card p-4"><p class="text-sm text-slate-500">{{ __('dairy.manifest.variance') }}</p><p class="mt-1 text-2xl font-semibold">{{ number_format((float) $extra['variance'], 3) }}</p></div>
 </section>
+<p @class(['mt-3 alert', 'alert-danger' => $extra['hint'] === 'over_gate', 'alert-warning' => in_array($extra['hint'], ['under_gate', 'no_lines'], true), 'alert-success' => $extra['hint'] === 'in_tolerance']) role="status">{{ __('dairy.manifest.'.$extra['hint']) }}</p>
 
 <section class="mt-6 card p-4" aria-labelledby="workflow-title">
     <h2 id="workflow-title" class="section-title">{{ __('dairy.manifest.workflow') }}</h2>

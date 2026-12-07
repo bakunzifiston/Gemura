@@ -2,6 +2,7 @@
 @section('title', __('reports.titles.'.$slug))
 @section('content')
     <style media="print">aside, header, nav, form, .no-print { display: none !important; } body { background: #fff; }</style>
+    <div class="mb-4 hidden print:block"><x-ui.logo class="h-12 w-auto" /></div>
     <nav class="no-print text-sm text-slate-500" aria-label="{{ __('crud.breadcrumb') }}"><a href="{{ route('reports.index') }}" class="hover:underline">{{ __('reports.title') }}</a></nav>
     <div class="mt-1 flex flex-wrap items-center justify-between gap-3"><h1 class="page-title">{{ __('reports.titles.'.$slug) }}</h1>
         <div class="no-print flex gap-2">

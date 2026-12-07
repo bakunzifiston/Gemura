@@ -12,6 +12,11 @@ abstract class ChildResourcePolicy extends AccountResourcePolicy
     /** Name of the BelongsTo relation to the account-owned parent. */
     protected string $parent;
 
+    public function eagerRelations(): array
+    {
+        return [$this->parent];
+    }
+
     protected function resourceAccountId(Model $resource): ?string
     {
         $resource->loadMissing($this->parent);

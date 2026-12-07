@@ -26,6 +26,8 @@ return [
         'pending_orders' => ':count order(s) waiting for your decision',
         'low_stock' => ':count product(s) at or below the low-stock level',
         'onboarding' => ':count MCC onboarding submission(s) to review',
+        'pending_sales' => ':count milk sale(s) waiting for your acceptance',
+        'uncredited' => ':count delivery(ies) not credited to the farmers yet',
         'unread' => 'You have :count unread notification(s)',
     ],
     'kpi' => [

@@ -4,26 +4,26 @@
 @source '../../storage/framework/views/*.php';
 
 /* ---------------------------------------------------------------------------------------------
-   Design tokens. One brand colour (green, from the dairy/agri identity), slate neutrals,
+   Design tokens. The brand colours come from the Gemura logo: deep blue #024BAD (brand-700) and sky blue #37B5FA (brand-400), slate neutrals,
    semantic colours for status. Components below are the only place that decides how a
    button, field, card, table or badge looks.
    --------------------------------------------------------------------------------------------- */
 @theme {
     --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji';
 
-    --color-brand-50: #ecfdf5;
-    --color-brand-100: #d1fae5;
-    --color-brand-200: #a7f3d0;
-    --color-brand-300: #6ee7b7;
-    --color-brand-400: #34d399;
-    --color-brand-500: #10b981;
-    --color-brand-600: #059669;
-    --color-brand-700: #047857;
-    --color-brand-800: #065f46;
-    --color-brand-900: #064e3b;
+    --color-brand-50: #eff7ff;
+    --color-brand-100: #dbeeff;
+    --color-brand-200: #bfe0ff;
+    --color-brand-300: #8accfc;
+    --color-brand-400: #37b5fa;
+    --color-brand-500: #0f8fe0;
+    --color-brand-600: #0868c8;
+    --color-brand-700: #024bad;
+    --color-brand-800: #033d8c;
+    --color-brand-900: #052f6b;
 
-    --color-sidebar: #0f172a;
-    --color-sidebar-hover: #1e293b;
+    /* Sidebar: the logo's deep blue. Change this one value to recolour the whole sidebar. */
+    --color-sidebar: #024bad;
 
     --shadow-card: 0 1px 2px 0 rgb(15 23 42 / 0.04), 0 1px 3px 0 rgb(15 23 42 / 0.06);
     --shadow-pop: 0 10px 30px -8px rgb(15 23 42 / 0.25);
@@ -74,13 +74,14 @@
     /* ---- feedback ----------------------------------------------------------------------- */
     .alert { @apply flex items-start gap-3 rounded-lg border px-4 py-3 text-sm; }
     .alert-info { @apply border-sky-200 bg-sky-50 text-sky-900; }
-    .alert-success { @apply border-brand-200 bg-brand-50 text-brand-900; }
+    .alert-success { @apply border-emerald-200 bg-emerald-50 text-emerald-900; }
     .alert-warning { @apply border-amber-200 bg-amber-50 text-amber-900; }
     .alert-danger { @apply border-red-200 bg-red-50 text-red-800; }
 
     .badge { @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset; }
     .badge-neutral { @apply bg-slate-100 text-slate-700 ring-slate-200; }
-    .badge-success { @apply bg-brand-50 text-brand-800 ring-brand-200; }
+    .badge-success { @apply bg-emerald-50 text-emerald-800 ring-emerald-200; }
+    .badge-brand { @apply bg-brand-50 text-brand-800 ring-brand-200; }
     .badge-warning { @apply bg-amber-50 text-amber-800 ring-amber-200; }
     .badge-danger { @apply bg-red-50 text-red-700 ring-red-200; }
     .badge-info { @apply bg-sky-50 text-sky-800 ring-sky-200; }
@@ -91,6 +92,9 @@
     .table th { @apply whitespace-nowrap px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500; }
     .table td { @apply px-4 py-3 align-middle text-slate-700; }
     .table tbody tr { @apply border-b border-slate-100 last:border-0 transition-colors hover:bg-slate-50/70; }
+    .table .table-sticky-end { @apply sticky right-0 bg-white shadow-[-8px_0_8px_-8px_rgb(15_23_42/0.12)]; }
+    .table thead .table-sticky-end { @apply bg-slate-50; }
+    .table tbody tr:hover .table-sticky-end { @apply bg-slate-50; }
     .table tfoot td { @apply border-t border-slate-200 bg-slate-50/60 font-semibold; }
 
     /* ---- KPI cards ---------------------------------------------------------------------- */
@@ -110,9 +114,9 @@
     .menu-item { @apply flex w-full items-center gap-3 px-4 py-2 text-left text-sm text-slate-700 hover:bg-slate-50 hover:text-slate-900; }
 
     /* ---- sidebar ------------------------------------------------------------------------ */
-    .nav-group { @apply mb-1 mt-5 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500 first:mt-0; }
-    .nav-item { @apply flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-300 transition-colors hover:bg-sidebar-hover hover:text-white; }
-    .nav-item-active { @apply bg-white/10 text-white; }
+    .nav-group { @apply mb-1 mt-5 px-3 text-[11px] font-semibold uppercase tracking-wider text-brand-200/80 first:mt-0; }
+    .nav-item { @apply flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-brand-100 transition-colors hover:bg-white/10 hover:text-white; }
+    .nav-item-active { @apply bg-white/15 text-white hover:bg-white/15; }
 }
 
 /* Charts keep a stable height so responsive resizing does not jump. */

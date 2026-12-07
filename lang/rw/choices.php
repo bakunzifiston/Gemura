@@ -47,4 +47,21 @@ return [
         'loan_repayment' => 'Ubwishyu bw\'inguzanyo',
         'inventory_debt' => 'Umwenda w\'ibikoresho',
     ],
+    'party_role' => [
+        'supplier' => 'Utanga amata',
+        'customer' => 'Umukiriya',
+    ],
+    'sale_direction' => [
+        'sold' => 'Byagurishijwe',
+        'bought' => 'Byaguzwe',
+    ],
+    'payment_state' => [
+        'paid' => 'Yishyuwe',
+        'partial' => 'Yishyuwe igice',
+        'unpaid' => 'Ntiyishyuwe',
+    ],
+    'credit_state' => [
+        'credited' => 'Yashyizwe kuri konti',
+        'pending' => 'Ntiyashyizwe kuri konti',
+    ],
 ];

@@ -16,6 +16,7 @@ return [
     'fix_errors' => 'Nyamunekaukosore ibitaranditse neza.',
     'support_banner' => 'Ubufasha bwa tekiniki: kureba gusa kugeza saa :time.',
     'actions' => [
+        'actions' => 'Ibikorwa',
         'create' => 'Kurema',
         'edit' => 'Guhindura',
         'delete' => 'Gusiba',

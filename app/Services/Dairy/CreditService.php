@@ -12,6 +12,7 @@ use App\Models\MccMilkManifest;
 use App\Models\MccMilkTestResult;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
+use App\Services\Community\Notifier;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -28,7 +29,66 @@ use Illuminate\Validation\ValidationException;
  */
 class CreditService
 {
-    public function __construct(private readonly AuditLogger $audit) {}
+    public function __construct(private readonly AuditLogger $audit, private readonly Notifier $notifier) {}
+
+    /**
+     * What still stands between a delivery and its crediting, in order. Read-only; mirrors the rules of credit().
+     *
+     * @return array{steps: list<array{key: string, state: string, detail: ?string}>, ready: bool, credited: bool}
+     */
+    public function checklist(MccGateDelivery $delivery): array
+    {
+        $credited = MccCreditEvent::query()->where('mcc_gate_delivery_id', $delivery->getKey())->exists();
+        $steps = [['key' => 'recorded', 'state' => 'done', 'detail' => null]];
+        $blocked = false;
+
+        if ($delivery->source_type !== MccDeliverySourceType::Direct) {
+            $manifest = MccMilkManifest::query()->where('gate_delivery_id', $delivery->getKey())->first();
+            $state = $manifest?->status === MccMilkManifestStatus::Accepted ? 'done' : ($manifest?->status === MccMilkManifestStatus::Rejected ? 'blocked' : 'todo');
+            $steps[] = ['key' => 'manifest', 'state' => $state, 'detail' => $manifest === null ? 'none' : $manifest->status->value];
+            $blocked = $state !== 'done';
+        }
+
+        $tests = $this->testState($delivery);
+        $steps[] = ['key' => 'tests', 'state' => $tests['state'], 'detail' => $tests['detail']];
+        $blocked = $blocked || $tests['state'] !== 'done';
+        $steps[] = ['key' => 'credit', 'state' => $credited ? 'done' : ($blocked ? 'todo' : 'ready'), 'detail' => null];
+
+        return ['steps' => $steps, 'ready' => ! $credited && ! $blocked, 'credited' => $credited];
+    }
+
+    /** @return array{state: string, detail: ?string} */
+    private function testState(MccGateDelivery $delivery): array
+    {
+        $any = MccMilkTestResult::query()->where('mcc_gate_delivery_id', $delivery->getKey())->exists();
+
+        if ($delivery->source_type === MccDeliverySourceType::Direct) {
+            $test = $this->latestDecided($delivery->getKey(), null);
+
+            return match (true) {
+                $test === null => ['state' => 'todo', 'detail' => $any ? 'pending' : 'none'],
+                $test->outcome === MccMilkTestOutcome::Accepted => ['state' => 'done', 'detail' => 'accepted'],
+                default => ['state' => 'blocked', 'detail' => 'rejected'],
+            };
+        }
+
+        $manifest = MccMilkManifest::query()->where('gate_delivery_id', $delivery->getKey())->first();
+        $lines = $manifest?->mccManifestLines()->get() ?? collect();
+        $undecided = 0;
+        $accepted = 0;
+
+        foreach ($lines as $line) {
+            $test = $this->latestDecided($delivery->getKey(), $line->getKey()) ?? $this->latestDecided($delivery->getKey(), null);
+            $test === null ? $undecided++ : ($test->outcome === MccMilkTestOutcome::Accepted ? $accepted++ : null);
+        }
+
+        return match (true) {
+            $lines->isEmpty() => ['state' => 'todo', 'detail' => $any ? 'pending' : 'none'],
+            $undecided > 0 => ['state' => 'todo', 'detail' => 'lines_pending'],
+            $accepted === 0 => ['state' => 'blocked', 'detail' => 'rejected'],
+            default => ['state' => 'done', 'detail' => 'accepted'],
+        };
+    }
 
     /**
      * @return Collection<int, MccCreditEvent>
@@ -82,6 +142,10 @@ class CreditService
             });
 
             $this->audit->record('gate-deliveries.credited', 'mcc_gate_deliveries', (string) $delivery->getKey(), $user, ['events' => $events->count(), 'total_litres' => $total]);
+
+            foreach ($events->pluck('farmer_account_id')->unique() as $farmerId) {
+                $this->notifier->toAccountMembers($farmerId, ['view_collections', 'mcc_view_own_operations', 'mcc_view_operations'], __('dairy.delivery_notify.credited_title'), __('dairy.delivery_notify.credited_body'), exceptUserId: $user->getKey());
+            }
 
             return $events;
         });

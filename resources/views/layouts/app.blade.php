@@ -13,7 +13,9 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <meta name="theme-color" content="#0f172a">
+    <meta name="theme-color" content="#024bad">
+    <link rel="icon" type="image/png" sizes="64x64" href="{{ asset('images/favicon-64.png') }}">
+    <link rel="apple-touch-icon" href="{{ asset('images/apple-touch-icon.png') }}">
     <title>@yield('title', __('auth_ui.app_name')) · {{ __('auth_ui.app_name') }}</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
@@ -29,24 +31,24 @@
         {{-- Sidebar --}}
         <aside class="fixed inset-y-0 left-0 z-40 flex w-72 -translate-x-full flex-col bg-sidebar transition-all duration-200 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0"
                :class="{ 'translate-x-0': open, 'lg:w-[4.75rem]': collapsed, 'lg:w-64': ! collapsed }" aria-label="{{ __('crud.navigation') }}">
-            <div class="flex h-16 shrink-0 items-center gap-3 px-4">
-                <a href="{{ route('home') }}" class="flex min-w-0 items-center gap-3 rounded-lg" aria-label="{{ __('auth_ui.app_name') }}">
-                    <span class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-brand-600 text-white shadow-sm"><x-ui.icon name="drop" class="size-5" /></span>
-                    <span class="truncate text-lg font-semibold tracking-tight text-white" :class="{ 'lg:hidden': collapsed }">{{ __('auth_ui.app_name') }}</span>
+            <div class="flex h-16 shrink-0 items-center gap-3 bg-white px-4 lg:border-r lg:border-slate-200">
+                <a href="{{ route('home') }}" class="flex min-w-0 items-center rounded-lg" aria-label="{{ __('auth_ui.app_name') }}">
+                    <x-ui.logo class="h-10 w-auto" x-bind:class="{ 'lg:hidden': collapsed }" />
+                    <x-ui.logo variant="mark" class="hidden size-9" x-bind:class="{ 'lg:block': collapsed }" />
                 </a>
-                <button type="button" class="ml-auto rounded-lg p-1.5 text-slate-400 hover:bg-sidebar-hover hover:text-white lg:hidden" @click="open = false" aria-label="{{ __('crud.close') }}"><x-ui.icon name="x" class="size-5" /></button>
+                <button type="button" class="ml-auto rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900 lg:hidden" @click="open = false" aria-label="{{ __('crud.close') }}"><x-ui.icon name="x" class="size-5" /></button>
             </div>
 
-            <nav class="flex-1 overflow-y-auto px-3 pb-4" aria-label="{{ __('crud.navigation') }}">
+            <nav class="flex-1 overflow-y-auto px-3 pb-4 pt-4" aria-label="{{ __('crud.navigation') }}">
                 @foreach ($groups as $group)
                     <p class="nav-group" :class="{ 'lg:hidden': collapsed }">{{ __($group['label']) }}</p>
-                    @unless ($loop->first)<div class="mx-3 my-3 hidden border-t border-white/10" :class="{ 'lg:block': collapsed }" aria-hidden="true"></div>@endunless
+                    @unless ($loop->first)<div class="mx-3 my-3 hidden border-t border-white/15" :class="{ 'lg:block': collapsed }" aria-hidden="true"></div>@endunless
                     <ul class="space-y-0.5">
                         @foreach ($group['items'] as $item)
                             <li>
                                 <a href="{{ $item['url'] }}" @if ($item['active']) aria-current="page" @endif title="{{ __($item['label']) }}"
                                    class="nav-item group {{ $item['active'] ? 'nav-item-active' : '' }}" :class="{ 'lg:justify-center lg:px-0': collapsed }">
-                                    <x-ui.icon :name="$item['icon']" class="size-5 shrink-0 {{ $item['active'] ? 'text-brand-400' : 'text-slate-400 group-hover:text-slate-200' }}" />
+                                    <x-ui.icon :name="$item['icon']" class="size-5 shrink-0 text-white" />
                                     <span class="truncate" :class="{ 'lg:sr-only': collapsed }">{{ __($item['label']) }}</span>
                                 </a>
                             </li>
@@ -55,10 +57,10 @@
                 @endforeach
             </nav>
 
-            <div class="hidden shrink-0 border-t border-white/10 p-3 lg:block">
+            <div class="hidden shrink-0 border-t border-white/15 p-3 lg:block">
                 <button type="button" class="nav-item w-full" :class="{ 'lg:justify-center lg:px-0': collapsed }" @click="collapsed = !collapsed"
                         aria-label="{{ __('crud.collapse_menu') }}" :aria-label="collapsed ? '{{ __('crud.expand_menu') }}' : '{{ __('crud.collapse_menu') }}'" aria-expanded="true" :aria-expanded="(!collapsed).toString()">
-                    <span class="size-5 shrink-0 text-slate-400"><span x-show="! collapsed"><x-ui.icon name="chevrons-left" class="size-5" /></span><span x-show="collapsed" x-cloak><x-ui.icon name="chevrons-right" class="size-5" /></span></span>
+                    <span class="size-5 shrink-0 text-white"><span x-show="! collapsed"><x-ui.icon name="chevrons-left" class="size-5" /></span><span x-show="collapsed" x-cloak><x-ui.icon name="chevrons-right" class="size-5" /></span></span>
                     <span :class="{ 'lg:sr-only': collapsed }">{{ __('crud.collapse_menu') }}</span>
                 </button>
             </div>
@@ -84,7 +86,7 @@
                 <nav class="hidden items-center rounded-lg border border-slate-200 bg-white p-0.5 text-xs font-semibold sm:flex" aria-label="{{ __('auth_ui.language') }}">
                     @foreach (['en' => 'EN', 'rw' => 'RW'] as $code => $text)
                         <a href="{{ route('locale', $code) }}" hreflang="{{ $code }}" @if (app()->getLocale() === $code) aria-current="true" @endif
-                           class="rounded-md px-2.5 py-1 {{ app()->getLocale() === $code ? 'bg-slate-900 text-white' : 'text-slate-500 hover:text-slate-900' }}">{{ $text }}</a>
+                           class="rounded-md px-2.5 py-1 {{ app()->getLocale() === $code ? 'bg-brand-700 text-white' : 'text-slate-500 hover:text-slate-900' }}">{{ $text }}</a>
                     @endforeach
                 </nav>
 

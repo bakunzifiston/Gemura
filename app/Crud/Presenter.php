@@ -94,7 +94,7 @@ class Presenter
             'date' => $value->format('Y-m-d'),
             'datetime' => $value->format('Y-m-d H:i'),
             'decimal' => is_numeric($value) ? number_format((float) $value, (int) $field->config['scale'], '.', '') : (string) $value,
-            'computed' => is_numeric($value) ? number_format((float) $value, 2, '.', '') : (string) $value,
+            'computed' => is_numeric($value) ? number_format((float) $value, 2, '.', '') : (trans()->has("choices.{$field->key}.{$value}") ? __("choices.{$field->key}.{$value}") : (string) $value),
             default => Str::limit((string) $value, 120),
         };
     }

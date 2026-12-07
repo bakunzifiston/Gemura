@@ -48,3 +48,74 @@ The production role catalogue already has dairy codes, so they are **reused** (n
 * **U19** No credit reversal exists (no field/negative convention in the schema): a wrong credit needs a separate, approved correction rule.
 * Reporting/dashboards for milk collection, production trends and supplier performance are Phase 6.
 * Visual/responsive review in a real browser is still pending (see ledger).
+
+## Adding suppliers and customers (added 2026-12-07)
+The old free-form "create relationship" form could only pick accounts that were already related, so a new supplier could not be added from the screen. It is replaced by **find, then add** (`/supplier-relationships/add`):
+* **Find** by *exact* account code, or by the exact e-mail address or phone number of one of its active members. Partial names/codes find nothing, so the account list cannot be browsed. Platform (admin), inactive and the active account itself are never returned. Searches are rate-limited (20 per minute, separate counter).
+* **Direction**: *supplier* (they supply milk to us; we are the customer and agree the price; needs `create_suppliers`) or *customer* (they buy milk from us; needs `create_customers`).
+* **Add** sets the price per litre (0–1,000,000, 2 decimals) and an optional average supply; the relationship is created active, audited (`supplier-relationships.created`) and visible to both accounts. Duplicates are refused; an existing inactive relationship must be reactivated from the list.
+* **Editing**: the customer side may change everything. The supplier side may only activate/deactivate (the price stays the customer's decision).
+* **Assumption (U42)**: registration is unilateral (no invitation/confirmation by the other account), consistent with the earlier rule that the buyer registers its suppliers. If the other account must accept, an invitation step can be added.
+
+### New supplier form (added 2026-12-07)
+"Add supplier or customer" opens a **New supplier** form with a tab for linking an **Existing account**. The form (permission `create_suppliers`) captures: first and last name, phone (Rwandan mobile, stored as `250` + 9 digits), optional e-mail, national ID, optional address, price per litre, optional bank name and account number, *Cooperative member*, and *MCC staff access*. One transaction creates the person (`users`, `account_type=supplier`, `registration_type=onboarded`), their own account (`accounts`, with `bank_name`/`bank_account_number`), their `supplier` role membership when that role exists, and the active supplier relationship at the agreed price. The person gets an unusable random password; they can only sign in after "forgot password" (needs an e-mail). A person whose phone, e-mail or national ID already exists is refused (link the existing account instead). The audit entry holds identifiers and flags only, never personal data.
+* **MCC staff access** also adds the person to the MCC with a chosen role, using the same permission and anti-escalation rules as adding a team member (`members.create` + `members.assign_roles`); if it is refused, nothing is created.
+* **U43** *Cooperative member* is stored in `users.supplier_segment` (`cooperative_member`); the original meaning of that column is undocumented.
+* **U44** *Disability status* and *refugee status* are **not stored**: the schema has no column for them and no structural change was approved. They are sensitive personal data; adding them needs an approved enhancement (nullable columns or a separate table with restricted access).
+* **U45** *(superseded)* customers can now be created too, see below.
+
+### New customer form (added 2026-12-07)
+A third tab, **New customer** (`create_customers`), creates a buyer the same way: person, own account, `customer` role membership when that role exists, and the relationship where the **active account is the supplier** (it sells milk to the new customer). Fields: first and last name\*, phone\* (stored as `250` + 9 digits), email, *Type*, price per litre, national ID, address. Only name and phone are required; an empty price is saved as `0.00` (agree it later), an empty type means `customer`. Duplicate phone/email/national ID are refused as for suppliers; the audit entry holds identifiers only. The list's **Add supplier or customer** button opens the first form the user may use (supplier, else customer, else "existing account").
+* **U46** *Type* offers `customer`, `mcc` (milk collection centre), `collector` and `agent`: values of the existing `users.account_type` enum that can buy milk. The original application's customer types are unknown; extend the list once they are confirmed.
+* **U47** For a customer the agreed price is, per the existing rule, the customer's decision; the supplier side (us) set the initial value and can only deactivate afterwards.
+
+### Full edit page for suppliers and customers (added 2026-12-07)
+The list's **Edit** (and the record page's Edit) opens `/supplier-relationships/{id}/details` instead of the three-field generic form. It shows the account (name, code, what it is to you) and:
+* **Personal details** (name, phone, email, national ID, address, cooperative member / customer type, supplier bank details), editable **only while the active account still manages the person**: they were onboarded through the New supplier / New customer forms by a member of the active account, and have **never signed in** (`users.last_login` is empty). Linked existing accounts and anyone who has signed in expose no personal data here and cannot be edited from here; personal fields sent anyway are ignored. Saving also keeps the account name and bank details in step and audits the *names* of the changed fields only.
+* **Terms**: price, average supply and status. The customer side edits all three; the supplier side (we sell to them) can only activate/deactivate, as before.
+All parts save in one transaction. The generic edit URL still exists and enforces the same rules.
+* **U48** "Managed until first sign-in" is my rule for when the MCC may correct a person's data; if you prefer a different rule (for example, never editable, or editable while the person has no email), it is one method (`SupplierRegistrationService::managedPerson`).
+
+### Bulk import of suppliers and customers (added 2026-12-07)
+**Suppliers & customers → Import** (also a tab on the add pages). Choose *Suppliers* or *Customers* (each needs its own create permission), download the **CSV or Excel template**, fill it in and upload it.
+* **Two steps**: the file is validated into a **preview** (per-row *Ready* / *Error* with reasons; nothing is saved), then **Import N valid rows** registers the valid rows one by one, each in its own transaction, so a bad row never blocks the others. Rows that became duplicates in the meantime are skipped. A confirmation can only be used once and only by its owner; a **report** (CSV) lists every row as imported or skipped.
+* **File**: CSV (comma, semicolon or tab; UTF-8 BOM accepted) or `.xlsx` (first sheet), up to **300 rows** and **2 MB**. Header names are matched case-insensitively with common aliases (`First Name`, `Telephone`, `Price`, `NID`, ...); phones may be `250788123456` or `0788123456`, also as Excel numbers. Lines whose first cell starts with `#` are ignored (the template's example line). In-file duplicates (phone, e-mail, national ID) and people who already exist are flagged.
+* **Same rules as the forms** (shared `SupplierRegistrationService::rules()`): suppliers need first/last name, phone, national ID and price; customers need first/last name and phone.
+* **Privacy**: parsed rows and the report live in a private per-user file (`storage/app/private/imports/{user}`), deleted on confirm/after 2 hours (`gemura:imports:purge`, hourly); the audit entry holds counts only. Imported people get the same unusable random password as form-created ones (low bcrypt cost so 300 rows import in seconds).
+* **U49** *MCC staff access* is not part of the import (it needs a role decision per person); use the form for that.
+
+## Milk sales audit (2026-12-07)
+Reviewed `MilkSaleService`, the list, the record page, payments, notifications and the payroll interplay; verified by `tests/Feature/Dairy/MilkSalesAuditTest.php` (11 tests, mutation-checked).
+**Fixed**
+* **Total rounding was inconsistent.** The service and payroll *truncated* quantity x price to two decimals while every screen displayed the half-up rounded value (10.55 L x 1.05 = 11.0775: 11.07 stored vs 11.08 shown, so the displayed total could not be paid in full). One rule now (`MilkSale::lineTotal()` / `MilkSale::TOTAL_SQL`, half-up) is used by the service, payments, payroll gross, the list, supplier balances, dashboards and reports.
+* **Edit vs acceptance race:** an edit now locks the sale row, so an edit can no longer land after the customer accepted.
+* **Payroll integrity:** an accepted sale that is already part of a payslip (period covers it) can no longer be cancelled (`sale_in_payroll`), and the page does not offer it.
+* **List:** one *Account* column plus a *Sold* / *Bought* badge, *All / Sold / Bought* tabs with counts, a *Payment* column that shows *Partly paid* (the stored status keeps the legacy `unpaid|paid` vocabulary), and soft-deleted sales are no longer listed.
+* **Notifications** (no names or amounts in the text): the customer is told about a new sale; the other party about acceptance, rejection, cancellation and payments. The customer's dashboard alerts on sales waiting for acceptance.
+**Open decisions**
+* **U50 Payroll vs manual payments.** Payroll pays the *gross of all accepted sales* in a period and ignores `amount_paid`; paying a payslip does not mark those sales paid. A sale paid manually (e.g. cash on delivery) can therefore be paid again by payroll, and sales paid through payroll keep showing as owed. Needs a rule: exclude already-paid amounts from payroll gross, and/or record a `payroll` payment on the sales when a payslip is paid.
+* **U51** A sale with price `0` is allowed (free milk); say if it should be refused.
+
+### Record-a-sale form (added 2026-12-07)
+The generic form asked for both *Supplier* and *Customer*, although one of them is always your own account (the service refuses a sale where the active account is neither). **Record a sale** (`/milk-sales/new`) replaces it: choose **I sold milk** or **I bought milk**, pick the *other* account (only partners in that direction, each shown with its agreed price), then quantity, date, optional price (empty = agreed price) and optional traceability links. The supplier/customer pair is derived from the direction; all service rules (relationship, links owned by the supplier, credited volume, no future dates) are unchanged. The generic create URL still works for API-style use.
+
+
+## Gate deliveries audit
+
+Flow: record delivery (MCC, from an active supplier or route operator) → manifest (route-operator deliveries only) → quality test → credit → optional "Record purchase".
+
+- **Checklist** on the delivery page (`CreditService::checklist`): steps recorded / manifest / tests / credit with states done, todo, blocked, ready. The credit button is disabled until every step is ready.
+- **Notifications**: the source account is told when a delivery is recorded; each farmer account is told when it is credited (no names or amounts in the text).
+- **List**: "Account" shows the other party; "Credit state" badge (credited / not credited). Dashboard alerts on uncredited deliveries.
+- **Purchase shortcut**: a credited farmer row links to `/milk-sales/new` pre-filled (direction, farmer, quantity, and the delivery for direct deliveries). Credits never create sales automatically (decision #2).
+- **Relationship check**: enforced when recording or changing the source. Note: the source field's own dropdown scope still only lists active suppliers, so an edit of a delivery whose supplier was deactivated needs the relationship reactivated first (open item).
+- Tests: `tests/Feature/Dairy/GateDeliveryAuditTest.php`.
+
+## Manifests audit
+
+- A manifest belongs to one route-operator delivery (one per delivery); either party may create it; lines are added while it is a draft.
+- Submit needs at least one line, every farmer an active supplier of the MCC, and declared litres not above gate volume + tolerance. Declaring *less* is allowed (shown as a warning; the shortfall is simply not credited).
+- Accept / reject (with reason) / reopen are MCC-only; every transition is audited.
+- New: the MCC is notified on submission, the operator on accept / reject / reopen; the page shows a volume hint (no lines, under, within tolerance, over).
+- Open: JSON fields (route and GPS metadata) are still raw text inputs; the delivery dropdown is labelled by arrival time only.
+- Tests: `tests/Feature/Dairy/ManifestAuditTest.php`.

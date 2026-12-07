@@ -8,12 +8,27 @@ use App\Models\MccGateDelivery;
 use App\Models\MccMilkManifest;
 use App\Models\MccMilkTestResult;
 use App\Models\User;
+use App\Services\Audit\AuditLogger;
+use App\Services\Community\Notifier;
 use App\Services\Farm\DefaultResourceService;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 
 class MccGateDeliveryService extends DefaultResourceService
 {
+    public function __construct(AuditLogger $audit, private readonly Notifier $notifier)
+    {
+        parent::__construct($audit);
+    }
+
+    /** The source account hears that its delivery was recorded. */
+    protected function afterSave(Model $model, array $data, bool $creating, User $user): void
+    {
+        if ($creating) {
+            $this->notifier->toAccountMembers($model->source_account_id, ['view_collections', 'mcc_view_own_operations', 'mcc_view_operations'], __('dairy.delivery_notify.recorded_title'), __('dairy.delivery_notify.recorded_body'), exceptUserId: $user->getKey());
+        }
+    }
+
     protected function beforeSave(Model $model, array $data, bool $creating, User $user): array
     {
         $active = app(ActiveAccountContext::class)->requireAccountId();
@@ -33,7 +48,9 @@ class MccGateDeliveryService extends DefaultResourceService
             $this->fail('source_account_id', 'same_party');
         }
 
-        if (! in_array($source, Counterparties::suppliersOf($mcc), true)) {
+        // The relationship matters when a delivery is recorded or its source changes; correcting notes later must not fail
+        // just because the supplier relationship was deactivated in the meantime.
+        if (($creating || $source !== $model->source_account_id) && ! in_array($source, Counterparties::suppliersOf($mcc), true)) {
             $this->fail('source_account_id', 'no_relationship');
         }
 

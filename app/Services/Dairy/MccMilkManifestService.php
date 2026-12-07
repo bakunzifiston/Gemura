@@ -8,6 +8,8 @@ use App\Enums\MccMilkManifestStatus;
 use App\Models\MccGateDelivery;
 use App\Models\MccMilkManifest;
 use App\Models\User;
+use App\Services\Audit\AuditLogger;
+use App\Services\Community\Notifier;
 use App\Services\Farm\DefaultResourceService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -21,6 +23,11 @@ use Illuminate\Validation\ValidationException;
  */
 class MccMilkManifestService extends DefaultResourceService
 {
+    public function __construct(AuditLogger $audit, private readonly Notifier $notifier)
+    {
+        parent::__construct($audit);
+    }
+
     protected function beforeSave(Model $model, array $data, bool $creating, User $user): array
     {
         $active = app(ActiveAccountContext::class)->requireAccountId();
@@ -142,8 +149,24 @@ class MccMilkManifestService extends DefaultResourceService
 
             $this->audit->record('manifests.'.$to->value, 'mcc_milk_manifests', (string) $manifest->getKey(), $user, ['from' => $from->value, 'to' => $to->value] + $context);
 
+            $this->tell($manifest, $to, $user);
+
             return $manifest;
         });
+    }
+
+    /** The other party hears about each step: the MCC when a manifest is submitted, the operator for every decision. */
+    private function tell(MccMilkManifest $manifest, MccMilkManifestStatus $to, User $user): void
+    {
+        $submitted = $to === MccMilkManifestStatus::Submitted;
+
+        $this->notifier->toAccountMembers(
+            $submitted ? $manifest->mcc_account_id : $manifest->umucunda_supplier_account_id,
+            ['view_collections', 'mcc_view_own_operations', 'mcc_view_operations'],
+            __("dairy.manifest_notify.{$to->value}_title"),
+            __("dairy.manifest_notify.{$to->value}_body"),
+            exceptUserId: $user->getKey(),
+        );
     }
 
     private function mustBe(MccMilkManifest $m, MccMilkManifestStatus $expected): void

@@ -2,8 +2,22 @@
 
 return [
     'app_name' => 'Gemura',
+    'brand' => [
+        'headline' => 'Milk collection, made simple.',
+        'sub' => 'One platform for farms, collection centres, finance and the marketplace.',
+        'p1' => 'Record milk and follow every litre from farm to centre',
+        'p2' => 'Manage suppliers, payroll, inventory and payments',
+        'p3' => 'Reports, exports and dashboards for your team',
+        'copy' => 'Gemura Milk Collection Services',
+    ],
     'language' => 'Language',
     'login' => [
+        'secure' => 'Secure, encrypted sign-in',
+        'show' => 'Show password',
+        'hide' => 'Hide password',
+        'signing_in' => 'Signing in…',
+        'welcome' => 'Welcome back',
+        'help' => 'Need help? Contact your account administrator.',
         'title' => 'Sign in',
         'subtitle' => 'Use your phone number or e-mail address.',
         'identifier' => 'Phone number or e-mail',

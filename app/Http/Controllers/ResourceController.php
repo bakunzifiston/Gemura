@@ -36,6 +36,7 @@ class ResourceController extends Controller
 
         [$column, $direction] = $this->sort($resource, $request);
         $rows = $query->orderBy($column, $direction)->orderBy((new $model)->getKeyName())->paginate(25)->withQueryString();
+        $this->eagerLoadForPolicy($rows->getCollection(), $model);
 
         if ($request->expectsJson()) {
             $keys = ['id', ...array_map(fn ($f) => $f->key, $resource->indexFields())];
@@ -275,12 +276,32 @@ class ResourceController extends Controller
             $sections[] = [
                 'resource' => $child,
                 'foreign_key' => $foreignKey,
-                'rows' => $child->customizeQuery($child->model()::query())->with($child->with())->where($child->model()::query()->getModel()->qualifyColumn($foreignKey), $record->getKey())
-                    ->orderBy(...$child->orderBy())->limit($limit)->get(),
+                'rows' => $this->eagerLoadForPolicy($child->customizeQuery($child->model()::query())->with($child->with())->where($child->model()::query()->getModel()->qualifyColumn($foreignKey), $record->getKey())
+                    ->orderBy(...$child->orderBy())->limit($limit)->get(), $child->model()),
                 'can_create' => in_array('create', $child->actions(), true) && Gate::allows('create', $child->model()),
             ];
         }
 
         return $sections;
+    }
+
+    /**
+     * Loads what the row action checks (edit/delete) need, once for the whole list.
+     *
+     * @template T of \Illuminate\Database\Eloquent\Collection
+     *
+     * @param  T  $rows
+     * @return T
+     */
+    private function eagerLoadForPolicy($rows, string $model)
+    {
+        $policy = Gate::getPolicyFor($model);
+        $relations = $policy !== null && method_exists($policy, 'eagerRelations') ? $policy->eagerRelations() : [];
+
+        if ($relations !== [] && $rows->isNotEmpty()) {
+            $rows->loadMissing($relations);
+        }
+
+        return $rows;
     }
 }

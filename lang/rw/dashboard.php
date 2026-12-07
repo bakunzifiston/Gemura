@@ -26,6 +26,8 @@ return [
         'pending_orders' => 'Amategeko :count ategereje icyemezo cyawe',
         'low_stock' => 'Ibicuruzwa :count biri ku rwego ruto cyangwa munsi yarwo',
         'onboarding' => 'Ibyifuzo :count byo kwakira MCC byo gusuzuma',
+        'pending_sales' => 'Amagurisha y\'amata :count ategereje kwemezwa nawe',
+        'uncredited' => 'Ukugeza amata :count kutarashyirwa kuri konti z\'abahinzi',
         'unread' => 'Ufite ubutumwa :count butarasomwa',
     ],
     'kpi' => [

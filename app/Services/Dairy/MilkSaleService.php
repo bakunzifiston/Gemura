@@ -11,6 +11,8 @@ use App\Models\MccManifestLine;
 use App\Models\MilkSale;
 use App\Models\SupplierCustomer;
 use App\Models\User;
+use App\Services\Audit\AuditLogger;
+use App\Services\Community\Notifier;
 use App\Services\Farm\DefaultResourceService;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
@@ -27,6 +29,29 @@ use Illuminate\Validation\ValidationException;
 class MilkSaleService extends DefaultResourceService
 {
     public const METHODS = ['cash', 'mobile_money', 'bank_transfer', 'other'];
+
+    public function __construct(AuditLogger $audit, private readonly Notifier $notifier)
+    {
+        parent::__construct($audit);
+    }
+
+    /** Edits lock the row first, so an edit can never slip in between the customer's acceptance and its effect. */
+    public function update(\App\Crud\Resource $resource, Model $model, array $data, User $user): Model
+    {
+        return DB::transaction(function () use ($resource, $model, $data, $user) {
+            DB::table('milk_sales')->where('id', $model->getKey())->lockForUpdate()->first();
+
+            return parent::update($resource, MilkSale::query()->findOrFail($model->getKey()), $data, $user);
+        });
+    }
+
+    /** The other party hears about a new sale that waits for its decision. */
+    protected function afterSave(Model $model, array $data, bool $creating, User $user): void
+    {
+        if ($creating) {
+            $this->tell($model, 'created', ['update_sales', 'create_sales'], $user);
+        }
+    }
 
     protected function beforeSave(Model $model, array $data, bool $creating, User $user): array
     {
@@ -150,6 +175,14 @@ class MilkSaleService extends DefaultResourceService
         }
     }
 
+    /** A payroll run already paid (or is paying) the supplier for this period, so the sale is part of a payslip. */
+    public static function inPayroll(MilkSale $sale): bool
+    {
+        return DB::table('payroll_payslips as p')->join('payroll_runs as r', 'r.id', '=', 'p.run_id')
+            ->where('r.account_id', $sale->customer_account_id)->where('p.supplier_account_id', $sale->supplier_account_id)
+            ->whereRaw('p.period_start::date <= ?::date', [$sale->sale_at->toDateString()])->whereRaw('p.period_end::date >= ?::date', [$sale->sale_at->toDateString()])->exists();
+    }
+
     /** @return list<string> */
     public static function allowedTransitions(MilkSale $sale): array
     {
@@ -158,7 +191,7 @@ class MilkSaleService extends DefaultResourceService
 
         return match ($sale->status) {
             MilkSaleStatus::Pending => $isCustomer ? ['accepted', 'rejected', 'cancelled', 'deleted'] : ['cancelled', 'deleted'],
-            MilkSaleStatus::Accepted => $isCustomer && bccomp((string) $sale->amount_paid, '0', 2) === 0 ? ['cancelled'] : [],
+            MilkSaleStatus::Accepted => $isCustomer && bccomp((string) $sale->amount_paid, '0', 2) === 0 && ! self::inPayroll($sale) ? ['cancelled'] : [],
             MilkSaleStatus::Rejected, MilkSaleStatus::Cancelled => ['deleted'],
             default => [],
         };
@@ -174,7 +207,7 @@ class MilkSaleService extends DefaultResourceService
             $sale = MilkSale::query()->findOrFail($sale->getKey());
 
             if (! in_array($to->value, self::allowedTransitions($sale), true)) {
-                $this->fail('status', 'transition_not_allowed');
+                $this->fail('status', $sale->status === MilkSaleStatus::Accepted && self::inPayroll($sale) ? 'sale_in_payroll' : 'transition_not_allowed');
             }
 
             if (in_array($to, [MilkSaleStatus::Rejected, MilkSaleStatus::Cancelled], true) && blank($reason)) {
@@ -195,6 +228,10 @@ class MilkSaleService extends DefaultResourceService
             $sale->forceFill($attributes)->save();
 
             $this->audit->record('milk-sales.status_changed', 'milk_sales', (string) $sale->getKey(), $user, ['from' => $from->value, 'to' => $to->value, 'reason' => $reason] + ($released ? ['released_links' => $released] : []));
+
+            if (in_array($to, [MilkSaleStatus::Accepted, MilkSaleStatus::Rejected, MilkSaleStatus::Cancelled], true)) {
+                $this->tell($sale, $to->value, ['view_sales', 'update_sales'], $user);
+            }
 
             return $sale;
         });
@@ -223,7 +260,7 @@ class MilkSaleService extends DefaultResourceService
             }
 
             $amount = bcadd((string) $payment['amount'], '0', 2);
-            $total = bcmul((string) $sale->quantity, (string) $sale->unit_price, 2);
+            $total = MilkSale::lineTotal($sale->quantity, $sale->unit_price);
             $outstanding = bcsub($total, (string) $sale->amount_paid, 2);
 
             if (bccomp($amount, '0', 2) <= 0) {
@@ -266,6 +303,7 @@ class MilkSaleService extends DefaultResourceService
             ])->save();
 
             $this->audit->record('milk-sales.payment_recorded', 'milk_sales', (string) $sale->getKey(), $user, ['amount' => $amount, 'method' => $payment['method'], 'outstanding_after' => bcsub($total, $paid, 2)]);
+            $this->tell($sale, 'paid', ['view_sales', 'update_sales'], $user);
 
             return $sale;
         });
@@ -274,5 +312,14 @@ class MilkSaleService extends DefaultResourceService
     protected function deletionBlockers(Model $model): array
     {
         return ['sale_not_deletable'];
+    }
+
+    /** Notifies the members of the OTHER party (no names or amounts in the text). */
+    private function tell(MilkSale $sale, string $event, array $codes, User $actor): void
+    {
+        $active = app(ActiveAccountContext::class)->requireAccountId();
+        $other = $sale->supplier_account_id === $active ? $sale->customer_account_id : $sale->supplier_account_id;
+
+        $this->notifier->toAccountMembers($other, $codes, __("dairy.sale.notify.{$event}_title"), __("dairy.sale.notify.{$event}_body"), exceptUserId: $actor->getKey());
     }
 }

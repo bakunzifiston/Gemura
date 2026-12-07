@@ -9,6 +9,7 @@ use App\Models\Account;
 use App\Models\MccGateDelivery;
 use App\Models\MccMilkManifest;
 use App\Services\Dairy\MccMilkManifestService;
+use App\Services\Dairy\Tolerance;
 use App\Services\Farm\DefaultResourceService;
 use Illuminate\Database\Eloquent\Model;
 
@@ -86,6 +87,14 @@ class MccMilkManifestResource extends Resource
         $declared = (string) $record->mccManifestLines()->sum('declared_litres');
         $gate = (string) $record->gateDelivery()->value('gate_volume_litres');
 
-        return ['declared' => $declared, 'gate' => $gate, 'variance' => bcsub($declared, $gate, 3)];
+        $lines = $record->mccManifestLines()->count();
+        $hint = match (true) {
+            $lines === 0 => 'no_lines',
+            bccomp($declared, Tolerance::ceiling($gate), 3) > 0 => 'over_gate',
+            bccomp($declared, $gate, 3) < 0 => 'under_gate',
+            default => 'in_tolerance',
+        };
+
+        return ['declared' => $declared, 'gate' => $gate, 'variance' => bcsub($declared, $gate, 3), 'lines' => $lines, 'hint' => $hint];
     }
 }

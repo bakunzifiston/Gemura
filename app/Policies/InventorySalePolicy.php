@@ -16,6 +16,11 @@ class InventorySalePolicy extends AccountResourcePolicy
         return $action === 'view' ? ['view_inventory', 'manage_inventory'] : ($action === 'create' ? ['manage_inventory'] : []);
     }
 
+    public function eagerRelations(): array
+    {
+        return ['product'];
+    }
+
     protected function visibleToActive(Model $resource): bool
     {
         $resource->loadMissing('product');

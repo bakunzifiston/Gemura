@@ -151,6 +151,14 @@ final class Field
         return $this;
     }
 
+    /** Not shown on the record page (e.g. columns that only make sense in a list). */
+    public function hideOnShow(): self
+    {
+        $this->onShow = false;
+
+        return $this;
+    }
+
     public function hideOnForm(): self
     {
         $this->onForm = false;
@@ -161,6 +169,14 @@ final class Field
     public function filterable(): self
     {
         $this->filterable = true;
+
+        return $this;
+    }
+
+    /** Removes the list filter of this field (e.g. when a tab already does the job). */
+    public function notFilterable(): self
+    {
+        $this->filterable = false;
 
         return $this;
     }
