@@ -39,26 +39,19 @@
 
                 <section aria-labelledby="what" class="border-t border-slate-100 pt-6">
                     <h2 id="what" class="section-title">{{ __('dairy.sale_new.details') }}</h2>
-                    <div class="mt-4 grid gap-5 sm:grid-cols-2">
+                    <div class="mt-4 grid gap-5 sm:grid-cols-2" x-data="saleTotals()" @input="sync($event)">
                         @foreach (['sale_at', 'quantity', 'unit_price'] as $k)<x-crud.field :resource="$resource" :field="$fields[$k]" :record="null" :presenter="$presenter" :prefill="$prefill" />@endforeach
+                        <div>
+                            <label for="field-total_price" class="label">{{ __('dairy.sale_new.total_price') }}</label>
+                            <input id="field-total_price" name="total_price" type="number" step="0.01" min="0" inputmode="decimal" value="{{ old('total_price') }}" @class(['input', 'input-invalid' => $errors->has('total_price')])>
+                            <p class="hint">{{ __('dairy.sale_new.total_hint') }}</p>
+                            @error('total_price')<p class="field-error">{{ $message }}</p>@enderror
+                        </div>
                         <div class="sm:col-span-2"><x-crud.field :resource="$resource" :field="$fields['notes']" :record="null" :presenter="$presenter" :prefill="$prefill" /></div>
                     </div>
                 </section>
 
-                <details class="group border-t border-slate-100 pt-6" @if ($errors->hasAny(['milk_production_id', 'animal_id', 'mcc_gate_delivery_id', 'mcc_manifest_line_id']) || ! empty($prefill['mcc_gate_delivery_id'])) open @endif>
-                    <summary class="flex cursor-pointer list-none items-center justify-between gap-3">
-                        <span><span class="section-title">{{ __('dairy.sale_new.links') }}</span><span class="section-subtitle block">{{ __('dairy.sale_new.links_hint') }}</span></span>
-                        <x-ui.icon name="chevron-down" class="size-5 shrink-0 text-slate-400 transition-transform group-open:rotate-180" />
-                    </summary>
-                    <dl class="mt-4 space-y-1 rounded-lg bg-slate-50 p-4 text-sm text-slate-600">
-                        @if ($direction === 'sold')<p><span class="font-medium text-slate-800">{{ __('resources.milk-sales.fields.milk_production_id') }}</span> — {{ __('dairy.sale_new.explain_production') }}</p>@endif
-                        <p><span class="font-medium text-slate-800">{{ __('resources.milk-sales.fields.mcc_gate_delivery_id') }}</span> — {{ __('dairy.sale_new.explain_delivery') }}</p>
-                        <p><span class="font-medium text-slate-800">{{ __('resources.milk-sales.fields.mcc_manifest_line_id') }}</span> — {{ __('dairy.sale_new.explain_line') }}</p>
-                    </dl>
-                    <div class="mt-4 grid gap-5 sm:grid-cols-2">
-                        @foreach ($direction === 'sold' ? ['milk_production_id', 'mcc_gate_delivery_id', 'mcc_manifest_line_id'] : ['mcc_gate_delivery_id', 'mcc_manifest_line_id'] as $k)<x-crud.field :resource="$resource" :field="$fields[$k]" :record="null" :presenter="$presenter" :prefill="$prefill" />@endforeach
-                    </div>
-                </details>
+                @if (! empty($prefill['mcc_gate_delivery_id']))<input type="hidden" name="mcc_gate_delivery_id" value="{{ $prefill['mcc_gate_delivery_id'] }}">@endif
             </div>
             <div class="flex justify-end gap-2 rounded-b-xl border-t border-slate-100 bg-slate-50/60 px-6 py-4">
                 <a href="{{ route('milk-sales.index') }}" class="btn btn-secondary">{{ __('crud.actions.cancel') }}</a>

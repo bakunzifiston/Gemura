@@ -119,3 +119,7 @@ Flow: record delivery (MCC, from an active supplier or route operator) → manif
 - New: the MCC is notified on submission, the operator on accept / reject / reopen; the page shows a volume hint (no lines, under, within tolerance, over).
 - Open: JSON fields (route and GPS metadata) are still raw text inputs; the delivery dropdown is labelled by arrival time only.
 - Tests: `tests/Feature/Dairy/ManifestAuditTest.php`.
+
+## Milk sales bulk import
+
+`/milk-sales/import` (button "Import" on the sales list; permission `create` on sales). Template as CSV or Excel with columns `sale_date, direction (sold|bought), phone, quantity, unit_price?, total_price?, notes?` (give the unit price, the total, or both; both must agree within 1 RWF, with only a total the unit price is worked out). The other party is found by phone among the active account's existing customers (sold) or suppliers (bought); empty price = the price agreed in the relationship. Preview first (nothing saved), then confirm: each valid row goes through the normal sale service (same rules as "Record a sale": pending until the other party accepts, notification sent), one transaction per row. Rows are skipped with a reason when the date is invalid or in the future, litres/price malformed, the phone matches no counterparty, or the same party/day/litres already exists or repeats in the file. Limits: 300 rows, 2 MB, single-use preview files per user and account, purged hourly. Tests: `MilkSaleImportTest`.

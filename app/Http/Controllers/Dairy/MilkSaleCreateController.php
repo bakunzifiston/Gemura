@@ -23,7 +23,7 @@ use Illuminate\Validation\ValidationException;
  */
 class MilkSaleCreateController extends Controller
 {
-    private const FIELDS = ['sale_at', 'quantity', 'unit_price', 'notes', 'milk_production_id', 'mcc_gate_delivery_id', 'mcc_manifest_line_id'];
+    private const FIELDS = ['sale_at', 'quantity', 'unit_price', 'notes', 'mcc_gate_delivery_id'];
 
     public function __construct(private readonly Presenter $presenter) {}
 
@@ -54,12 +54,46 @@ class MilkSaleCreateController extends Controller
         }
 
         $resource = app(MilkSaleResource::class);
+        $unitPrice = $this->unitPrice($request);
         $ids = $sold ? ['supplier_account_id' => $active, 'customer_account_id' => $request->input('other_account_id')] : ['supplier_account_id' => $request->input('other_account_id'), 'customer_account_id' => $active];
-        $data = Validator::make(array_merge($request->only(self::FIELDS), $ids), $resource->rules())->validate();
+        $data = Validator::make(array_merge($request->only(self::FIELDS), ['unit_price' => $unitPrice], $ids), $resource->rules())->validate();
 
         $sale = $resource->service()->create($resource, $data, $request->user());
 
         return redirect()->route('milk-sales.show', $sale->getKey())->with('status', __('crud.messages.created'));
+    }
+
+    /**
+     * The unit price, from the price field or worked out from a total price. A total stated together with a unit price must
+     * agree with litres x unit price (within 1 RWF), because the stored total is always that product.
+     */
+    private function unitPrice(Request $request): mixed
+    {
+        $unit = $request->input('unit_price');
+        $total = $request->input('total_price');
+
+        if (blank($total)) {
+            return $unit;
+        }
+
+        $request->validate(['total_price' => ['numeric', 'min:0', 'max:10000000', 'decimal:0,2']]);
+        $quantity = (string) $request->input('quantity');
+
+        if (! is_numeric($quantity) || (float) $quantity <= 0) {
+            return $unit;
+        }
+
+        if (blank($unit)) {
+            return bcdiv((string) $total, $quantity, 2);
+        }
+
+        $expected = MilkSale::lineTotal($quantity, (string) $unit);
+
+        if (abs((float) bcsub($expected, (string) $total, 2)) >= 1) {
+            throw ValidationException::withMessages(['total_price' => __('dairy.sale_new.total_mismatch', ['total' => $expected])]);
+        }
+
+        return $unit;
     }
 
     /** @param  list<string>  $suppliers  @param  list<string>  $customers */

@@ -125,7 +125,7 @@ class GateDeliveryAuditTest extends TestCase
         $this->inAccount($w['mccUser'], $w['mcc'])->get("/gate-deliveries/{$d->id}")->assertSee('Record purchase')->assertSee(str_replace('&', '&amp;', $link), false);
 
         $form = $this->inAccount($w['mccUser'], $w['mcc'])->get(parse_url($link, PHP_URL_PATH).'?'.parse_url($link, PHP_URL_QUERY))->assertOk();
-        $form->assertSee('value="80.13"', false)->assertSee('value="'.$w['f1']->id.'" selected', false)->assertSee('<details', false);
+        $form->assertSee('value="80.13"', false)->assertSee('value="'.$w['f1']->id.'" selected', false)->assertSee('name="mcc_gate_delivery_id" value="'.$d->id.'"', false);
     }
 
     public function test_the_list_shows_the_other_account_and_whether_the_delivery_is_credited(): void

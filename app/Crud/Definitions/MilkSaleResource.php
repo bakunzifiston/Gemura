@@ -17,6 +17,7 @@ use App\Services\Dairy\MilkSaleService;
 use App\Services\Farm\DefaultResourceService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Gate;
 
 class MilkSaleResource extends Resource
 {
@@ -103,6 +104,11 @@ class MilkSaleResource extends Resource
     public function createLink(): ?array
     {
         return ['route' => 'milk-sales.new', 'ability' => 'create'];
+    }
+
+    public function indexLinks(): array
+    {
+        return Gate::allows('create', MilkSale::class) ? [['label' => __('dairy.sale_import.link'), 'route' => 'milk-sales.import', 'icon' => 'download']] : [];
     }
 
     public function createLabel(): string

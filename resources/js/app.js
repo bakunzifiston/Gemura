@@ -101,4 +101,22 @@ Alpine.data('journal', (shown) => ({
     fmt(cents) { return (cents / 100).toFixed(2); },
 }));
 
+// Sale form: the unit price and the total price follow each other (the server stays the authority).
+Alpine.data('saleTotals', () => ({
+    sync(event) {
+        const quantity = document.getElementById('field-quantity');
+        const unit = document.getElementById('field-unit_price');
+        const total = document.getElementById('field-total_price');
+        const q = parseFloat(quantity.value);
+        const round = (n) => (Math.round((n + Number.EPSILON) * 100) / 100).toFixed(2);
+
+        if (event.target === total) {
+            if (q > 0 && total.value !== '') { unit.value = round(parseFloat(total.value) / q); }
+        } else if (event.target === quantity || event.target === unit) {
+            const u = parseFloat(unit.value);
+            total.value = q > 0 && !Number.isNaN(u) ? round(q * u) : '';
+        }
+    },
+}));
+
 Alpine.start();

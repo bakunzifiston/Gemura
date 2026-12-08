@@ -3,7 +3,6 @@
 namespace Tests\Feature\Dairy;
 
 use App\Models\Account;
-use App\Models\MilkProduction;
 use App\Models\MilkSale;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -100,12 +99,9 @@ class MilkSaleFormTest extends TestCase
         $go(['quantity' => '1.234'])->assertSessionHasErrors('quantity');
         $go(['sale_at' => now()->addDays(2)->format('Y-m-d\TH:i')])->assertSessionHasErrors('sale_at');
         $go(['unit_price' => '-1'])->assertSessionHasErrors('unit_price');
-        $go(['milk_production_id' => (string) Str::uuid()])->assertSessionHasErrors('milk_production_id');
-        $foreign = $this->unscoped(fn () => MilkProduction::query()->create(['account_id' => $this->mcc->id, 'production_date' => '2026-03-01', 'session' => 'morning', 'quantity_litres' => '10']));
-        $go(['milk_production_id' => $foreign->id])->assertSessionHasErrors('milk_production_id'); // another account's record
+        $go(['milk_production_id' => (string) Str::uuid()])->assertSessionHasNoErrors(); // the link fields are gone from the form: stray values are ignored
         $go(['animal_id' => $this->animal($this->farm)->id])->assertSessionHasNoErrors(); // the animal field is gone: a stray value is ignored
-        $this->assertNull($this->unscoped(fn () => MilkSale::query()->sole()->animal_id));
-        $this->assertSame(1, $this->unscoped(fn () => MilkSale::query()->count()), 'only the last, valid request created a sale');
+        $this->assertNull($this->unscoped(fn () => MilkSale::query()->first()->animal_id));
     }
 
     public function test_it_needs_the_create_sales_permission_and_a_partner(): void
@@ -124,15 +120,24 @@ class MilkSaleFormTest extends TestCase
         $this->inAccount($this->mccUser, $this->mcc)->withSession(['locale' => 'rw'])->get('/milk-sales/new')->assertOk()->assertSee(__('dairy.sale_new.title', [], 'rw'));
     }
 
-    public function test_the_links_are_optional_collapsed_explained_and_only_those_that_apply(): void
+    public function test_the_form_has_no_production_gate_delivery_or_manifest_link_fields(): void
     {
-        $sold = $this->inAccount($this->farmUser, $this->farm)->get('/milk-sales/new?direction=sold')->assertOk()->assertSee('<details', false)->assertSee('Production record')->assertDontSee('name="animal_id"', false)->assertSee('Gate delivery')->assertSee('Manifest line')->getContent();
-        $this->assertStringNotContainsString('<details class="group border-t border-slate-100 pt-6" open', $sold, 'closed unless there is an error');
+        $this->inAccount($this->farmUser, $this->farm)->get('/milk-sales/new?direction=sold')->assertOk()->assertDontSee('<details', false)->assertDontSee('Production record')->assertDontSee('Manifest line')
+            ->assertDontSee('name="milk_production_id"', false)->assertDontSee('name="mcc_manifest_line_id"', false);
 
-        // A buyer has no production records or animals of the supplier to link.
-        $this->inAccount($this->mccUser, $this->mcc)->get('/milk-sales/new?direction=bought')->assertOk()->assertDontSee('name="milk_production_id"', false)->assertSee('name="mcc_gate_delivery_id"', false);
-
-        // A sale without any link is fine.
         $this->create($this->farmUser, $this->farm, ['direction' => 'sold', 'other_account_id' => $this->mcc->id])->assertSessionHasNoErrors();
+    }
+
+    public function test_the_total_price_field_works_out_the_unit_price_and_must_agree_when_both_are_given(): void
+    {
+        $this->inAccount($this->farmUser, $this->farm)->get('/milk-sales/new?direction=sold')->assertOk()->assertSee('name="total_price"', false)->assertSee('Total price (RWF)');
+        $base = ['direction' => 'sold', 'other_account_id' => $this->mcc->id, 'quantity' => '40'];
+
+        $this->create($this->farmUser, $this->farm, $base + ['unit_price' => '', 'total_price' => '18000'])->assertSessionHasNoErrors();
+        $this->assertSame('450.00', $this->unscoped(fn () => MilkSale::query()->latest('created_at')->first()->unit_price));
+
+        $this->create($this->farmUser, $this->farm, $base + ['unit_price' => '450', 'total_price' => '17000'])->assertSessionHasErrors('total_price');
+        $this->create($this->farmUser, $this->farm, $base + ['unit_price' => '450', 'total_price' => '18000'])->assertSessionHasNoErrors();
+        $this->create($this->farmUser, $this->farm, $base + ['unit_price' => '', 'total_price' => 'abc'])->assertSessionHasErrors('total_price');
     }
 }
