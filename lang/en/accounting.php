@@ -10,6 +10,7 @@ return [
     'totals' => 'Totals',
     'balanced' => 'Balanced',
     'unbalanced' => 'Debits and credits differ',
+    'ownership_unverified' => ':count recovered transaction(s) (:amount RWF in total) in this period have an owner that was inferred from the user who created them, not confirmed from another record. Treat the totals as provisional until they are reviewed.',
     'add_line' => 'Add line',
     'post' => 'Post entry',
     'posted' => 'Entry posted.',

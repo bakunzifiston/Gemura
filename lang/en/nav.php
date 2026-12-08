@@ -69,6 +69,7 @@ return [
     'moderation' => 'Community moderation',
     'members' => 'Team members',
     'supplier_transfers' => 'Supplier transfers (legacy)',
+    'role_requests' => 'Role requests',
     'platform_users' => 'Users',
     'platform_accounts' => 'Accounts',
     'supervisors' => 'Regional supervisors',

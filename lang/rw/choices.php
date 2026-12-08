@@ -60,6 +60,15 @@ return [
         'partial' => 'Yishyuwe igice',
         'unpaid' => 'Ntiyishyuwe',
     ],
+    'review' => [
+        'date_implausible' => 'Itariki idashoboka',
+        'same_party' => 'Konti imwe ku mpande zombi',
+        'paid_not_accepted' => 'Yishyuwe ariko ntiyemewe',
+        'duplicate_probable' => 'Birashoboka ko ari kabiri',
+        'duplicate_possible' => 'Hashobora kuba kabiri',
+        'placeholder_party' => 'Konti isimbura',
+        'no_relationship' => 'Nta mubano',
+    ],
     'credit_state' => [
         'credited' => 'Yashyizwe kuri konti',
         'pending' => 'Ntiyashyizwe kuri konti',

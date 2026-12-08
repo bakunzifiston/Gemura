@@ -1,0 +1,75 @@
+# Pre-production checklist
+
+Status on 8 December 2026. **Do not run the production import until every item under "Prerequisites" and "Decisions" is ticked.**
+
+## New blocker found in round 5
+**Payroll cannot be paid**: after the role clean-up none of the 41 accounts that ran payroll has a person holding `payroll.approve` (see `phase4/PAYROLL_APPROVAL_PROPOSAL.md`). Needs decision D2 before real payroll.
+
+## Status after the remediation round (8 December 2026)
+Audit blockers B1 - B7:
+| Blocker | Status |
+|---|---|
+| B1 Phone sign-in ambiguity | **Fixed and verified** (password decides, never a guess; 152/152 on real pairs; 4 tests). Shared-number policy: decision D7 |
+| B2 Approve ENH-2 (`ownership_basis`) | **Waiting for you** |
+| B3 Real platform administrator; no demo records in production | **Waiting for a person's details (D10)**; `gemura:recovery:preflight` fails until it exists |
+| B4 Timezone policy | **Waiting for decision D6** (evidence in `phase4/DECISIONS_REQUIRED.md`); preflight fails until database and application agree |
+| B5 Ledger consistency, role questions | Evidence done (Phase 2); disclosure fixed; corrections and D1/D2/D3/D9 **wait for approval** |
+| B6 Rehearsal on a production-like copy | Not started (needs the decisions above first) |
+| B7 Correct earlier reports | **Done** (corrections listed in `audit/FINAL_PRE_PRODUCTION_AUDIT.md`, section 9) |
+Tests: **701 passing**. Go/no-go: still **NO-GO** until B2, B3, B4, B6 and the decisions are closed.
+
+## 1. Completed work
+- [x] Backup restored and audited (80 tables, 0 restore errors, schema identical but for the declared enhancements).
+- [x] Import into development: 75,988 rows, original ids, repeatable, every source row present, every numeric total identical.
+- [x] Importer reviewed and hardened (reconciliation inside the transaction, production guard, privilege check, role-setting restore, logging); 11 importer tests including rollback and repeatability.
+- [x] Demo/test records identifiable and kept out of platform statistics (11 accounts, 4 users); the earlier mislabelling of 15 real people corrected.
+- [x] 362 blanket `system_admin` assignments replaced by least-privilege roles; no tenant account holds `system_admin` any more; platform administrator preserved; reversible.
+- [x] Questionable sales investigated and classified; 1,171 flagged in the application, none altered.
+- [x] Ledger ownership: 92.3 % confirmed from other records, 7.7 % inferred and labelled; reports warn when provisional figures are included.
+- [x] Isolation and permissions verified by tests and on the real recovered data (admin, manager, farmer, customer).
+- [x] Full suite: **683 tests passing**.
+
+## 2. Outstanding issues (technical)
+| Issue | Detail | Owner |
+|---|---|---|
+| Review decisions are not stored | The flags are computed. Recording "confirmed / corrected / dismissed" per sale needs a table. | Needs your approval |
+| 781 ledger transactions with inferred owners | 254 are weak (creator works for several accounts). They need a manual review by the accounts' owners. | Business |
+| Payroll approval | `payroll.approve` belongs to `accountant`/`system_admin` only; no recovered account has an accountant except 2. | Business |
+| Phone-only people | Many suppliers have no usable password. | Support process |
+| Real-browser / external penetration test | Not done (automated tests only). | You |
+
+## 3. Business decisions still required
+1. **19 sales paid in full but cancelled/rejected (2,685,770 RWF):** refund, re-open, or keep as is?
+2. **232 sales with 1901 dates:** supply true dates from paper records, or leave excluded from period reports?
+3. **187 duplicate-looking sales and 14 same-account sales:** review and cancel, or confirm?
+4. **43 shared national IDs, 14 case-different e-mail pairs:** merge, correct or accept?
+5. **Farmer role:** should farmers manage their own farm, production and sales in the application? (They now hold the read-mostly `supplier` role.) If yes, a farm-owner role must be defined.
+6. **Who approves payroll** in each MCC, and whether the 54 `admin` owners should also be `accountant`s.
+7. **Test accounts:** keep flagged, or archive (set inactive) in production?
+8. **Approve ENH-2** (`accounting_transactions.ownership_basis`, nullable, additive).
+
+## 4. Technical risks
+| Risk | Mitigation |
+|---|---|
+| Importing with foreign-key triggers disabled can load orphans | Full foreign-key scan and reconciliation inside the same transaction; rollback on any problem; tested |
+| A superuser connection is needed | One-off maintenance connection, removed afterwards |
+| Writes during the import could race | Maintenance mode is enforced in production |
+| Role changes affect real people's access | Dry run first; rollback file; audit log; role-by-activity rule is explicit and tested |
+| Inferred ledger owners could be wrong | Labelled, flagged in reports, listed in the log; 92.3 % confirmed |
+| Computed flags run SQL over a whole account's sales | Measured 40 – 450 ms on the largest account (4,300 sales); revisit if an account exceeds ~50,000 sales |
+| Legacy `user_accounts.permissions` JSON is ignored | Authorization is role-based; confirm nobody relies on the old flags |
+
+## 5. Production migration prerequisites
+1. Your explicit approval, and approval of ENH-2.
+2. A verified, restorable backup of the production database (`pg_dump -Fc`, test-restored).
+3. The backup file restored into a **separate** database on the same server; checksum recorded.
+4. Run `php artisan migrate` (adds ENH-2) on production first.
+5. `php artisan down` (maintenance mode); stop queue workers and schedulers.
+6. A one-off superuser database role in `RECOVERY_SOURCE_*`/`DB_*` settings.
+7. `php artisan gemura:recovery:import --dry-run --allow-production`, read the result, then the real run with `--report=`; then `--verify`.
+8. `php artisan gemura:memberships:backfill --apply`, `php artisan db:seed --class=RolePermissionGrantSeeder`, `php artisan gemura:recovery:roles` (dry run, review) and `--apply`, `php artisan gemura:recovery:import --ownership`.
+9. Smoke test as an admin, a manager, a farmer and a customer; check isolation (404 on a foreign record).
+10. `php artisan up`; keep the rollback files (`storage/app/private/recovery/`) and the pre-import backup for at least 30 days.
+
+## 6. Is the recovered development application ready for production migration?
+**Technically yes, subject to the approvals above.** The data is complete and reconciled, access is least-privilege and isolated, doubtful records are visible rather than hidden, and the importer is safe to repeat and to roll back. **Not yet approved**: items 1 – 8 in section 3 need your decision and ENH-2 needs your approval.

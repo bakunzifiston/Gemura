@@ -84,6 +84,7 @@ return [
     'notes' => [
         'unbalanced' => 'The books do not balance: assets differ from liabilities plus equity.',
         'cash_note' => 'The chart of accounts has no cash flag or operating/investing/financing tag, so this lists movements of the accounts you choose instead of a classified cash-flow statement.',
+        'ownership_unverified' => 'Some figures include transactions recovered from the previous system whose owner account was inferred, not confirmed. The trial balance shows how many.',
         'valuation_note' => 'Stock is valued at selling price; no cost price is recorded.',
     ],
 ];

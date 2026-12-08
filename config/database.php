@@ -99,6 +99,20 @@ return [
             'sslmode' => env('DB_SSLMODE', 'prefer'),
         ],
 
+        // Read-only source of the production recovery import (a restored copy of the production backup).
+        'recovery_source' => [
+            'driver' => 'pgsql',
+            'host' => env('RECOVERY_SOURCE_HOST', env('DB_HOST', '127.0.0.1')),
+            'port' => env('RECOVERY_SOURCE_PORT', env('DB_PORT', '5432')),
+            'database' => env('RECOVERY_SOURCE_DATABASE', 'gemura_recovery_src'),
+            'username' => env('RECOVERY_SOURCE_USERNAME', env('DB_USERNAME', 'root')),
+            'password' => env('RECOVERY_SOURCE_PASSWORD', env('DB_PASSWORD', '')),
+            'charset' => 'utf8',
+            'prefix' => '',
+            'search_path' => env('RECOVERY_SOURCE_SCHEMA', 'public'),
+            'sslmode' => env('DB_SSLMODE', 'prefer'),
+        ],
+
         'sqlsrv' => [
             'driver' => 'sqlsrv',
             'url' => env('DB_URL'),

@@ -35,6 +35,10 @@ class PayslipService
                 $this->fail('payslip', 'nothing_to_pay');
             }
 
+            if (config('finance.payroll_separation_of_duties') && $payslip->loadMissing('run')->run?->created_by === $user->getKey()) {
+                $this->fail('payslip', 'payroll_separation_of_duties');
+            }
+
             $when = Carbon::parse($date ?? now());
 
             if ($when->gt(now()->addMinutes(5))) {

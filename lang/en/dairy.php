@@ -11,6 +11,8 @@ return [
     'sale' => [
         'tab_sold' => 'Sold',
         'tab_bought' => 'Bought',
+        'tab_review' => 'Needs review',
+        'review_note' => 'These sales look unusual (impossible date, same account on both sides, payment on a cancelled sale, a possible duplicate, a placeholder account or no supplier relationship). They are kept exactly as recorded; nothing was changed.',
         'tabs_label' => 'Filter by direction',
         'notify' => [
             'created_title' => 'New milk sale',

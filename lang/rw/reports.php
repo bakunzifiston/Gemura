@@ -84,6 +84,7 @@ return [
     'notes' => [
         'unbalanced' => 'Ibitabo ntibingana: umutungo uratandukanye n\'imyenda hamwe n\'imari shingiro.',
         'cash_note' => 'Urutonde rwa konti nta kimenyetso cy\'amafaranga cyangwa ibyiciro by\'ibikorwa, bityo hagaragazwa imigendekere ya konti wahisemo aho kuba raporo ishyizwe mu byiciro.',
+        'ownership_unverified' => 'Bimwe mu bibarirwa birimo ibyakozwe byakuwe muri sisitemu ya kera, aho konti nyirabyo yakekwaga ntiyemezwe. Urutonde rw\'ingano y\'ibigenzurwa rugaragaza umubare wabyo.',
         'valuation_note' => 'Ububiko bubarwa ku giciro cyo kugurisha; nta giciro cyo kugura cyandikwa.',
     ],
 ];

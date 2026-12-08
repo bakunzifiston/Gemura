@@ -51,8 +51,17 @@ class ReportService
             'columns' => [['key' => 'section', 'format' => 'text'], ['key' => 'code', 'format' => 'text'], ['key' => 'name', 'format' => 'text'], ['key' => 'amount', 'format' => 'money']],
             'rows' => $rows,
             'totals' => ['name' => 'total_revenue', 'amount' => $revenue, 'extra' => [['name' => 'total_expense', 'amount' => $expense], ['name' => 'net_income', 'amount' => bcsub($revenue, $expense, 2)]]],
-            'notes' => [],
+            'notes' => $this->ownershipNotes($tb['unverified']),
         ];
+    }
+
+    /**
+     * @param  array{count: int, amount: string}  $unverified
+     * @return list<string>
+     */
+    private function ownershipNotes(array $unverified): array
+    {
+        return $unverified['count'] > 0 ? ['ownership_unverified'] : [];
     }
 
     public function balanceSheet(?Carbon $asOf): array
@@ -82,7 +91,7 @@ class ReportService
             'columns' => [['key' => 'section', 'format' => 'text'], ['key' => 'code', 'format' => 'text'], ['key' => 'name', 'format' => 'text'], ['key' => 'amount', 'format' => 'money']],
             'rows' => $rows,
             'totals' => ['name' => 'total_assets', 'amount' => $assets, 'extra' => [['name' => 'total_liabilities_equity', 'amount' => $funding]]],
-            'notes' => bccomp($assets, $funding, 2) === 0 ? [] : ['unbalanced'],
+            'notes' => [...(bccomp($assets, $funding, 2) === 0 ? [] : ['unbalanced']), ...$this->ownershipNotes($tb['unverified'])],
         ];
     }
 

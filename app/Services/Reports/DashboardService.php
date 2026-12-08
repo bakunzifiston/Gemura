@@ -29,6 +29,8 @@ use App\Models\SupplierCustomer;
 use App\Models\User;
 use App\Services\Farm\HealthReminderService;
 use App\Services\Market\MarketplaceService;
+use App\Services\Recovery\TestRecords;
+use App\Support\AccountProfile;
 use App\Support\StatusTone;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
@@ -79,11 +81,20 @@ class DashboardService
         }
 
         if ($tenant) {
-            $mcc ? $this->mcc() : $this->farm();
-            $mcc ? $this->farm() : $this->mcc();
+            // The leading profile always shows; the other one only when the account really has that kind of data, so an MCC does not
+            // see a wall of empty farm cards and a farmer does not see empty collection-centre cards.
+            if ($mcc) {
+                $this->mcc();
+                $this->hasFarmData() && $this->farm();
+            } else {
+                $this->farm();
+                $this->hasMccData() && $this->mcc();
+            }
+
             $this->finance();
             $this->inventory();
             $this->pendingSales();
+            $this->salesNeedingReview();
         }
 
         $this->alerts();
@@ -172,11 +183,34 @@ class DashboardService
 
     // ------------------------------------------------------------------ MCC
 
-    private function mcc(): void
+    /** Whether the active account keeps a farm: farms, animals, flocks, pig batches or milk production. */
+    private function hasFarmData(): bool
+    {
+        return app(AccountProfile::class)->hasFarmData();
+    }
+
+    /** Whether the active account works as a collection centre: deliveries, manifests, a profile, or buying milk from suppliers. */
+    private function hasMccData(): bool
     {
         $active = $this->accountId();
 
-        if ($this->can('mcc_view_operations', 'mcc_manage_operations', 'mcc_floor_operations')) {
+        return SupplierCustomer::query()->where('customer_account_id', $active)->exists() || MccGateDelivery::query()->where('mcc_account_id', $active)->exists()
+            || MccMilkManifest::query()->exists() || DB::table('mcc_operational_profiles')->where('account_id', $active)->exists();
+    }
+
+    private function mcc(): void
+    {
+        $active = $this->accountId();
+        $buying = SupplierCustomer::query()->where('customer_account_id', $active)->exists();
+        $hasDeliveries = MccGateDelivery::query()->where('mcc_account_id', $active)->exists();
+
+        // An MCC that buys milk through sales (no gate deliveries recorded) leads with what it bought, not with an empty gate figure.
+        if ($buying && ! $hasDeliveries && $this->can('view_sales')) {
+            $litres = MilkSale::query()->where('status', 'accepted')->where('customer_account_id', $active)->where('sale_at', '>=', now()->subDays(30))->sum('quantity');
+            $this->kpi('dashboard.kpi.purchased_30d', number_format((float) $litres, 0).' L', 'truck', route('milk-sales.index', ['direction' => 'bought']));
+        }
+
+        if (($hasDeliveries || ! $buying) && $this->can('mcc_view_operations', 'mcc_manage_operations', 'mcc_floor_operations')) {
             $days = collect(range(29, 0))->map(fn ($i) => now()->subDays($i)->toDateString());
             $rows = MccGateDelivery::query()->where('arrived_at', '>=', now()->subDays(29)->startOfDay())->selectRaw('arrived_at::date::text as d, sum(gate_volume_litres) as l')->groupBy('d')->pluck('l', 'd');
             $this->kpi('dashboard.kpi.received_30d', number_format((float) $rows->sum(), 0).' L', 'truck', route('gate-deliveries.index'), __('dashboard.kpi.deliveries', ['count' => MccGateDelivery::query()->where('arrived_at', '>=', now()->subDays(29)->startOfDay())->count()]));
@@ -284,6 +318,19 @@ class DashboardService
     }
 
     /** Milk sales recorded by a supplier that wait for THIS account's decision. */
+    private function salesNeedingReview(): void
+    {
+        if (! $this->can('view_sales')) {
+            return;
+        }
+
+        $count = MilkSale::query()->where('status', '!=', 'deleted')->whereRaw('('.MilkSale::REVIEW_SQL.') is not null')->count();
+
+        if ($count > 0) {
+            $this->alert('info', __('dashboard.alerts.sales_review', ['count' => $count]), route('milk-sales.index', ['review' => 1]));
+        }
+    }
+
     private function pendingSales(): void
     {
         if (! $this->can('update_sales')) {
@@ -312,11 +359,14 @@ class DashboardService
     {
         $user = auth()->user();
         $can = fn (string $code) => Gate::allows($code);
+        $tests = app(TestRecords::class);
+        $realAccounts = fn () => DB::table('accounts')->whereNotIn('id', $tests->accountIds());
+        $realUsers = fn () => DB::table('users')->whereNotIn('id', $tests->userIds());
 
         if ($can('platform.accounts.view')) {
-            $this->kpi('dashboard.stats.accounts_active', number_format(DB::table('accounts')->where('status', 'active')->count()), 'building', route('platform.accounts.index'), __('dashboard.stats.inactive_hint', ['count' => DB::table('accounts')->where('status', 'inactive')->count()]));
+            $this->kpi('dashboard.stats.accounts_active', number_format($realAccounts()->where('status', 'active')->count()), 'building', route('platform.accounts.index'), __('dashboard.stats.inactive_hint', ['count' => $realAccounts()->where('status', 'inactive')->count()]));
             $this->kpi('dashboard.stats.supervisors', number_format(RegionalSupervisorDistrict::query()->distinct('user_id')->count('user_id')), 'pin', route('platform.supervisors.index'));
-            $accounts = DB::table('accounts')->orderByDesc('created_at')->limit(5)->get(['id', 'name', 'type', 'status', 'created_at']);
+            $accounts = $realAccounts()->orderByDesc('created_at')->limit(5)->get(['id', 'name', 'type', 'status', 'created_at']);
             $this->list('accounts', 'dashboard.lists.accounts', route('platform.accounts.index'), 'dashboard.empty.accounts', $accounts->map(fn ($a) => [
                 'primary' => $a->name, 'secondary' => $a->type.' · '.Carbon::parse($a->created_at)->format('Y-m-d'), 'meta' => null, 'badge' => $this->badge('AccountStatus', $a->status), 'href' => route('platform.accounts.show', $a->id),
             ])->all());
@@ -324,8 +374,8 @@ class DashboardService
 
         if ($can('platform.users.view') || $can('platform.accounts.view')) {
             $months = $this->months();
-            $rows = DB::table('users')->where('created_at', '>=', now()->startOfMonth()->subMonths(5))->selectRaw("to_char(created_at, 'YYYY-MM') as m, count(*) as n")->groupBy('m')->pluck('n', 'm');
-            $this->kpi('dashboard.stats.users_active', number_format(DB::table('users')->where('status', 'active')->count()), 'users', $can('platform.users.view') ? route('platform.users.index') : null, __('dashboard.stats.new_hint', ['count' => DB::table('users')->where('created_at', '>=', now()->subDays(30))->count()]));
+            $rows = $realUsers()->where('created_at', '>=', now()->startOfMonth()->subMonths(5))->selectRaw("to_char(created_at, 'YYYY-MM') as m, count(*) as n")->groupBy('m')->pluck('n', 'm');
+            $this->kpi('dashboard.stats.users_active', number_format($realUsers()->where('status', 'active')->count()), 'users', $can('platform.users.view') ? route('platform.users.index') : null, __('dashboard.stats.new_hint', ['count' => $realUsers()->where('created_at', '>=', now()->subDays(30))->count()]));
             $this->chart('users', 'dashboard.charts.users', 'dashboard.charts.users_hint', 'bar', $months->all(), [['label' => 'dashboard.charts.users', 'data' => $months->map(fn ($m) => (int) ($rows[$m] ?? 0))->all()]], $rows->isEmpty());
         }
 

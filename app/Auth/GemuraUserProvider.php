@@ -7,6 +7,8 @@ use App\Models\User;
 use Illuminate\Auth\EloquentUserProvider;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Auth\UserProvider;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Log;
 
 /**
  * User provider adapted to the Gemura `users` table:
@@ -44,7 +46,33 @@ class GemuraUserProvider extends EloquentUserProvider implements UserProvider
             return null;
         }
 
-        return $query->whereIn('phone', $candidates)->first();
+        $users = $query->whereIn('phone', $candidates)->orderBy('id')->limit(5)->get();
+
+        if ($users->count() <= 1) {
+            return $users->first();
+        }
+
+        return $this->resolveSharedPhone($users, (string) ($credentials['password'] ?? ''), $login);
+    }
+
+    /**
+     * The same number can be stored in different formats on different users (0788…, 788…, 250788…). The typed number alone
+     * cannot say who is signing in, so nobody is guessed: the person is the ONE candidate whose password matches. If none or
+     * several match, nobody is signed in and the ambiguity is logged (user ids only, never the number or the password).
+     *
+     * @param  Collection<int, User>  $users
+     */
+    private function resolveSharedPhone($users, string $password, string $login): ?Authenticatable
+    {
+        $matching = $users->filter(fn (User $u) => $password !== '' && $this->hasher->check($password, self::normaliseBcrypt((string) $u->getAuthPassword())))->values();
+
+        if ($matching->count() === 1) {
+            return $matching->first();
+        }
+
+        Log::warning('ambiguous phone sign-in refused', ['candidates' => $users->pluck('id')->all(), 'passwords_matching' => $matching->count()]);
+
+        return null;
     }
 
     /**

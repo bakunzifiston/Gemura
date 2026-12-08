@@ -12,9 +12,6 @@ use App\Models\FlockDailyRecord;
 use App\Models\FlockMovement;
 use App\Models\InventorySale;
 use App\Models\Loan;
-use App\Models\SupplierTransfer;
-use App\Models\Order;
-use App\Models\Product;
 use App\Models\MccCoolingTankProfile;
 use App\Models\MccCreditEvent;
 use App\Models\MccFacilitySnapshot;
@@ -25,6 +22,7 @@ use App\Models\MccOperationalProfile;
 use App\Models\MccStaffShift;
 use App\Models\MilkProduction;
 use App\Models\MilkSale;
+use App\Models\Order;
 use App\Models\PayrollPayslip;
 use App\Models\PayrollRun;
 use App\Models\PayrollSupplier;
@@ -32,7 +30,9 @@ use App\Models\PigBatch;
 use App\Models\PigBatchWeight;
 use App\Models\PigFarrowing;
 use App\Models\PoultryFlock;
+use App\Models\Product;
 use App\Models\SupplierCustomer;
+use App\Models\SupplierTransfer;
 use App\Models\Wallet;
 
 return [
@@ -138,6 +138,7 @@ return [
             'items' => [
                 ['label' => 'nav.platform_dashboard', 'route' => 'platform.dashboard', 'match' => 'platform.dashboard', 'can' => 'platform.accounts.view'],
                 ['label' => 'nav.platform_users', 'route' => 'platform.users.index', 'match' => 'platform.users.', 'can' => 'platform.users.view'],
+                ['label' => 'nav.role_requests', 'route' => 'platform.role-requests.index', 'match' => 'platform.role-requests.', 'can' => 'platform.users.manage'],
                 ['label' => 'nav.platform_accounts', 'route' => 'platform.accounts.index', 'match' => 'platform.accounts.', 'can' => 'platform.accounts.view'],
                 ['label' => 'nav.supervisors', 'route' => 'platform.supervisors.index', 'match' => 'platform.supervisors.', 'can' => 'platform.accounts.view'],
                 ['label' => 'nav.onboarding', 'route' => 'platform.onboarding.index', 'match' => 'platform.onboarding.', 'can' => 'platform.onboarding.review'],

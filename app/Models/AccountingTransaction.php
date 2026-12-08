@@ -17,6 +17,12 @@ class AccountingTransaction extends Model
     use BelongsToAccount;
     use HasUuids;
 
+    /** How a recovered transaction's owner was established: confirmed from another record... */
+    public const OWNERSHIP_CONFIRMED = ['sale_record', 'payroll_record', 'loan_record', 'inventory_record'];
+
+    /** ...or only inferred from the user who created it (never to be presented as verified). NULL = recorded by this application for the account. */
+    public const OWNERSHIP_INFERRED = ['creator_sole_account', 'creator_default'];
+
     protected $table = 'accounting_transactions';
 
     public $incrementing = false;

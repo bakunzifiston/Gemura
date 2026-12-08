@@ -18,6 +18,30 @@ class MilkSale extends Model
     /** SQL expression of a sale's total (same rule as lineTotal()): quantity x price rounded half-up to 2 decimals. */
     public const TOTAL_SQL = 'round(milk_sales.quantity * milk_sales.unit_price, 2)';
 
+    /**
+     * SQL expression: the first reason a sale needs human review, or NULL. Nothing is stored or changed; the flags are derived from the
+     * data so they stay honest. Priority: implausible date, same account on both sides, payment on a cancelled/rejected sale,
+     * probable and possible duplicates, placeholder counterparty (the legacy "System" account), no supplier relationship.
+     *
+     * A "duplicate" is another live sale with the same supplier, customer, time and litres. Two sales that both carry DIFFERENT legacy
+     * ids come from different records of the old system (its import stamped many deliveries with one timestamp) and are not flagged.
+     */
+    public const REVIEW_SQL = <<<'SQL'
+case
+  when milk_sales.sale_at < timestamp '2000-01-01' then 'date_implausible'
+  when milk_sales.supplier_account_id = milk_sales.customer_account_id then 'same_party'
+  when milk_sales.status in ('cancelled', 'rejected') and milk_sales.amount_paid > 0 then 'paid_not_accepted'
+  when exists (select 1 from milk_sales d where d.id <> milk_sales.id and d.status <> 'deleted' and d.supplier_account_id = milk_sales.supplier_account_id and d.customer_account_id = milk_sales.customer_account_id
+        and d.sale_at = milk_sales.sale_at and d.quantity = milk_sales.quantity and d.recorded_by is not distinct from milk_sales.recorded_by
+        and (milk_sales.legacy_id is null or d.legacy_id is null) and abs(extract(epoch from (d.created_at - milk_sales.created_at))) <= 300) then 'duplicate_probable'
+  when exists (select 1 from milk_sales d where d.id <> milk_sales.id and d.status <> 'deleted' and d.supplier_account_id = milk_sales.supplier_account_id and d.customer_account_id = milk_sales.customer_account_id
+        and d.sale_at = milk_sales.sale_at and d.quantity = milk_sales.quantity
+        and (milk_sales.legacy_id is null or d.legacy_id is null or d.legacy_id = milk_sales.legacy_id)) then 'duplicate_possible'
+  when exists (select 1 from accounts p where p.id in (milk_sales.supplier_account_id, milk_sales.customer_account_id) and p.name = 'System' and not exists (select 1 from user_accounts m where m.account_id = p.id)) then 'placeholder_party'
+  when not exists (select 1 from suppliers_customers r where r.supplier_account_id = milk_sales.supplier_account_id and r.customer_account_id = milk_sales.customer_account_id) then 'no_relationship'
+end
+SQL;
+
     /** The total of a sale: quantity x unit price, rounded half-up to two decimals. Every screen, payment and payroll uses this. */
     public static function lineTotal(string|float $quantity, string|float $unitPrice): string
     {

@@ -46,6 +46,11 @@ class LedgerController extends Controller
             }
 
             fputcsv($out, ['', 'TOTAL', '', '', '', $report['debits'], $report['credits']]);
+
+            if (($report['unverified']['count'] ?? 0) > 0) {
+                fputcsv($out, ['NOTE', $this->safeCell(__('accounting.ownership_unverified', ['count' => $report['unverified']['count'], 'amount' => number_format((float) $report['unverified']['amount'], 2)]))]);
+            }
+
             fclose($out);
         }, 'trial-balance.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }

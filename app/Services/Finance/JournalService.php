@@ -88,14 +88,21 @@ class JournalService
 
             [$debits] = $this->totals($lines);
 
-            return $this->persist([
+            $reversal = $this->persist([
                 'transaction_date' => now()->toDateTimeString(),
-                'description' => Str::limit('Reversal of '.$original->reference_number.': '.trim($reason), 480, ''),
+                'description' => Str::limit('Reversal of '.($original->reference_number ?: '#'.substr((string) $original->getKey(), 0, 8)).': '.trim($reason), 480, ''),
                 'farm_id' => $original->farm_id,
                 'dairy_share_pct' => $original->dairy_share_pct,
             ], $lines, $debits, [...($original->cost_tags ?? []), 'reversal_of:'.$original->getKey()], $user, $active, 'accounting.reversed', [
                 'reverses' => $original->getKey(), 'reason' => trim($reason),
             ]);
+
+            // A reversal of a transaction whose owner was only INFERRED is itself provisional: it must not look verified.
+            if (in_array($original->ownership_basis, AccountingTransaction::OWNERSHIP_INFERRED, true)) {
+                DB::table('accounting_transactions')->where('id', $reversal->getKey())->update(['ownership_basis' => $original->ownership_basis]);
+            }
+
+            return $reversal;
         });
     }
 

@@ -10,6 +10,7 @@ return [
     'balance' => 'Asigaye',
     'totals' => 'Igiteranyo',
     'balanced' => 'Biringaniye',
+    'ownership_unverified' => 'Ibyakozwe :count byakuwe muri sisitemu ya kera (:amount RWF yose hamwe) muri iki gihe bifite nyirabyo wakekwaga hashingiwe ku wabyanditse, ntiyemezwa n\'indi nyandiko. Ibibarirwa bifatwe nk\'ibitaremezwa kugeza bisuzumwe.',
     'unbalanced' => 'Debite na kredite biratandukanye',
     'add_line' => 'Ongeraho umurongo',
     'post' => 'Emeza igikorwa',

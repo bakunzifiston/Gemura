@@ -10,6 +10,7 @@
         <div><label for="to" class="block text-xs font-medium text-slate-500">{{ __('accounting.to') }}</label><input id="to" name="to" type="date" value="{{ $to?->format('Y-m-d') }}" class="input input-sm w-auto"></div>
         <button class="btn btn-secondary btn-sm">{{ __('crud.actions.filter') }}</button>
     </form>
+    @if (($report['unverified']['count'] ?? 0) > 0)<p role="note" class="mt-4 alert alert-warning">{{ __('accounting.ownership_unverified', ['count' => number_format($report['unverified']['count']), 'amount' => number_format((float) $report['unverified']['amount'], 2)]) }}</p>@endif
     <div class="mt-4 overflow-x-auto card">
         @if ($report['rows']->isEmpty())
             <p class="p-6 text-center text-sm text-slate-500">{{ __('crud.empty.title') }}</p>

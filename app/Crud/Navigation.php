@@ -3,6 +3,7 @@
 namespace App\Crud;
 
 use App\Models\User;
+use App\Support\AccountProfile;
 use Illuminate\Support\Facades\Gate;
 
 /**
@@ -24,10 +25,13 @@ class Navigation
         'nav.payroll_suppliers' => 'users', 'nav.loans' => 'coins', 'nav.wallets' => 'wallet',
         'nav.marketplace' => 'bag', 'nav.orders' => 'cart', 'nav.products' => 'box', 'nav.inventory_summary' => 'chart', 'nav.inventory_sales' => 'receipt',
         'nav.feed' => 'chat', 'nav.stories' => 'star', 'nav.bookmarks' => 'bookmark', 'nav.notifications' => 'bell', 'nav.rewards' => 'star',
-        'nav.platform_dashboard' => 'grid', 'nav.platform_users' => 'users', 'nav.platform_accounts' => 'building', 'nav.supervisors' => 'pin', 'nav.onboarding' => 'inbox',
+        'nav.platform_dashboard' => 'grid', 'nav.platform_users' => 'users', 'nav.role_requests' => 'inbox', 'nav.platform_accounts' => 'building', 'nav.supervisors' => 'pin', 'nav.onboarding' => 'inbox',
         'nav.audit' => 'clock', 'nav.moderation' => 'flag', 'nav.categories' => 'tag', 'nav.inventory_items' => 'box', 'nav.inventory_categories' => 'tag',
         'nav.species' => 'paw', 'nav.breeds' => 'paw', 'nav.payroll_periods' => 'calendar', 'nav.platform_chart' => 'book',
     ];
+
+    /** Groups that only make sense for an account that keeps a farm. */
+    private const FARM_GROUPS = ['nav.groups.farm', 'nav.groups.poultry', 'nav.groups.pigs'];
 
     private const GROUP_ICONS = [
         'nav.groups.overview' => 'home', 'nav.groups.farm' => 'farm', 'nav.groups.poultry' => 'egg', 'nav.groups.pigs' => 'paw', 'nav.groups.dairy' => 'drop',
@@ -40,12 +44,17 @@ class Navigation
     public function for(User $user): array
     {
         $groups = [];
+        $hideFarm = app(AccountProfile::class)->hidesFarmScreens($user);
 
         foreach (config('navigation.groups') as $group) {
             $items = [];
 
+            if ($hideFarm && in_array($group['label'], self::FARM_GROUPS, true)) {
+                continue;
+            }
+
             foreach ($group['items'] as $item) {
-                if (! $this->allowed($item['can'] ?? null)) {
+                if (! $this->allowed($item['can'] ?? null) || ($hideFarm && $item['label'] === 'nav.milk_production')) {
                     continue;
                 }
 

@@ -62,6 +62,7 @@ class MilkSaleResource extends Resource
             Field::enum('status', MilkSaleStatus::class)->hideOnForm(),
             Field::text('payment_status', 20)->hideOnForm()->hideOnIndex()->hideOnShow(),
             Field::computed('payment_state')->hideOnShow(),
+            Field::computed('review')->hideOnShow(),
             Field::decimal('amount_paid', 10, 2)->hideOnForm(),
             Field::computed('outstanding', 'decimal')->hideOnShow(),
             Field::relation('milk_production_id', 'milkProduction', MilkProduction::class, 'production_date')->hideOnIndex()->notFilterable(),
@@ -82,7 +83,12 @@ class MilkSaleResource extends Resource
             ->selectRaw("case when milk_sales.status = 'accepted' then {$total} - milk_sales.amount_paid end as outstanding")
             ->selectRaw("case when milk_sales.supplier_account_id = ? then 'sold' else 'bought' end as sale_direction", [$active])
             ->selectRaw("case when milk_sales.status <> 'accepted' then null when milk_sales.amount_paid >= {$total} then 'paid' when milk_sales.amount_paid > 0 then 'partial' else 'unpaid' end as payment_state")
+            ->selectRaw(MilkSale::REVIEW_SQL.' as review')
             ->selectRaw('(select a.name from accounts a where a.id = case when milk_sales.supplier_account_id = ? then milk_sales.customer_account_id else milk_sales.supplier_account_id end) as counterparty', [$active]);
+
+        if (request()->query('review') === '1') {
+            $query->whereRaw('('.MilkSale::REVIEW_SQL.') is not null');
+        }
 
         return match (request()->query('direction')) {
             'sold' => $query->where('milk_sales.supplier_account_id', $active),
@@ -126,7 +132,9 @@ class MilkSaleResource extends Resource
         $active = app(ActiveAccountContext::class)->requireAccountId();
         $c = MilkSale::query()->where('status', '!=', 'deleted')->selectRaw('count(*) filter (where supplier_account_id = ?) as sold, count(*) filter (where customer_account_id = ?) as bought', [$active, $active])->first();
 
-        return ['sold' => (int) $c->sold, 'bought' => (int) $c->bought, 'direction' => request()->query('direction')];
+        $review = MilkSale::query()->where('status', '!=', 'deleted')->whereRaw('('.MilkSale::REVIEW_SQL.') is not null')->count();
+
+        return ['sold' => (int) $c->sold, 'bought' => (int) $c->bought, 'direction' => request()->query('direction'), 'review' => $review, 'reviewing' => request()->query('review') === '1'];
     }
 
     public function showPartial(): ?string

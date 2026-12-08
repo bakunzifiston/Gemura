@@ -41,6 +41,9 @@ class ReportController extends Controller
         $header = array_map(fn ($c) => __('reports.cols.'.$c['key']), $data['columns']);
         $numeric = array_map(fn ($c) => in_array($c['format'], ['money', 'qty', 'int'], true), $data['columns']);
         $rows = array_map(fn ($r) => array_map(fn ($c) => $r['cells'][$c['key']] ?? '', $data['columns']), $this->tableRows($data, true));
+        // Notes that qualify the figures (e.g. provisional ledger owners) travel with the file, not only with the screen.
+        $notes = array_map(fn ($n) => [__('reports.notes.'.$n), ...array_fill(0, max(count($header) - 1, 0), '')], $data['notes'] ?? []);
+        $rows = [...$rows, ...$notes];
 
         $audit->record('report.exported', 'reports', $report, $request->user(), ['format' => $format, 'account_id' => app(ActiveAccountContext::class)->accountId()] + array_filter($params, fn ($v) => $v !== null));
         $name = $report.'-'.now()->format('Ymd');

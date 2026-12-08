@@ -3,6 +3,7 @@
 namespace App\Services\Finance;
 
 use App\Authorization\ActiveAccountContext;
+use App\Models\AccountingTransaction;
 use App\Models\AccountingTransactionEntry;
 use App\Models\ChartOfAccount;
 use Carbon\Carbon;
@@ -38,7 +39,22 @@ class LedgerService
         $debits = $rows->reduce(fn ($c, $r) => bcadd($c, $r->balance_debit, 2), '0.00');
         $credits = $rows->reduce(fn ($c, $r) => bcadd($c, $r->balance_credit, 2), '0.00');
 
-        return ['rows' => $rows, 'debits' => $debits, 'credits' => $credits, 'balanced' => bccomp($debits, $credits, 2) === 0];
+        return ['rows' => $rows, 'debits' => $debits, 'credits' => $credits, 'balanced' => bccomp($debits, $credits, 2) === 0, 'unverified' => $this->unverifiedOwnership($from, $to)];
+    }
+
+    /**
+     * Recovered transactions of the active account whose owner is only INFERRED (from the user who created them), so a report
+     * built on them must not present itself as fully verified.
+     *
+     * @return array{count: int, amount: string}
+     */
+    public function unverifiedOwnership(?Carbon $from, ?Carbon $to): array
+    {
+        $row = AccountingTransaction::query()->whereIn('ownership_basis', AccountingTransaction::OWNERSHIP_INFERRED)
+            ->when($from, fn ($q) => $q->where('transaction_date', '>=', $from))->when($to, fn ($q) => $q->where('transaction_date', '<=', $to))
+            ->selectRaw('count(*) as n, coalesce(sum(total_amount), 0) as amount')->first();
+
+        return ['count' => (int) $row->n, 'amount' => (string) $row->amount];
     }
 
     /**

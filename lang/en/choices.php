@@ -59,6 +59,15 @@ return [
         'partial' => 'Partly paid',
         'unpaid' => 'Unpaid',
     ],
+    'review' => [
+        'date_implausible' => 'Impossible date',
+        'same_party' => 'Same account both sides',
+        'paid_not_accepted' => 'Paid but not accepted',
+        'duplicate_probable' => 'Probable duplicate',
+        'duplicate_possible' => 'Possible duplicate',
+        'placeholder_party' => 'Placeholder account',
+        'no_relationship' => 'No relationship',
+    ],
     'credit_state' => [
         'credited' => 'Credited',
         'pending' => 'Not credited',

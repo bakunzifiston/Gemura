@@ -57,8 +57,10 @@ class MemberService
         return DB::transaction(function () use ($actor, $target, $role, $accountId) {
             DB::table('accounts')->where('id', $accountId)->lockForUpdate()->first();
 
-            if (UserAccount::query()->where('account_id', $accountId)->where('user_id', $target->getKey())->exists()
-                || AccountMembership::query()->where('account_id', $accountId)->where('user_id', $target->getKey())->exists()) {
+            $hasAssignment = UserAccount::query()->where('account_id', $accountId)->where('user_id', $target->getKey())->exists();
+            $membership = AccountMembership::query()->where('account_id', $accountId)->where('user_id', $target->getKey())->first();
+
+            if ($hasAssignment || ($membership !== null && $membership->status !== AccountMembershipStatus::Active)) {
                 $this->fail('email', 'already_member');
             }
 
@@ -68,10 +70,16 @@ class MemberService
             ]);
             $link->save();
 
-            (new AccountMembership)->forceFill([
-                'account_id' => $accountId, 'user_id' => $target->getKey(), 'status' => AccountMembershipStatus::Active, 'member_since' => now(),
-                'created_by' => $actor->getKey(), 'updated_by' => $actor->getKey(),
-            ])->save();
+            // A recovered ACTIVE membership without any role (it gives no access) is completed by giving it the role the owner chooses;
+            // nothing is assigned automatically.
+            if ($membership === null) {
+                (new AccountMembership)->forceFill([
+                    'account_id' => $accountId, 'user_id' => $target->getKey(), 'status' => AccountMembershipStatus::Active, 'member_since' => now(),
+                    'created_by' => $actor->getKey(), 'updated_by' => $actor->getKey(),
+                ])->save();
+            } else {
+                $this->audit->record('member_role_completed', 'account_membership', (string) $membership->getKey(), $actor, ['account_id' => $accountId, 'target_user_id' => $target->getKey(), 'role' => $role->slug]);
+            }
 
             $this->audit->record('member_added', 'user_account', (string) $link->getKey(), $actor, ['account_id' => $accountId, 'target_user_id' => $target->getKey(), 'role' => $role->slug]);
             $this->permissions->forget();

@@ -105,6 +105,7 @@
                         <div x-show="menu" x-cloak x-transition class="menu" role="menu">
                             <div class="border-b border-slate-100 px-4 py-3"><p class="truncate text-sm font-semibold text-slate-900">{{ $user->first_name }} {{ $user->last_name }}</p><p class="truncate text-xs text-slate-500">{{ $user->email ?? $user->phone }}</p></div>
                             <a href="{{ route('account.select') }}" class="menu-item" role="menuitem"><x-ui.icon name="building" class="size-4 text-slate-400" />{{ __('crud.choose_account') }}</a>
+                            @if (app(\App\Services\Admin\RoleRequestService::class)->canRequest($user))<a href="{{ route('account.role-request') }}" class="menu-item" role="menuitem"><x-ui.icon name="users" class="size-4 text-slate-400" />{{ __('admin.role_request.menu') }}</a>@endif
                             <a href="{{ route('rewards.index') }}" class="menu-item" role="menuitem"><x-ui.icon name="star" class="size-4 text-slate-400" />{{ __('nav.rewards') }}</a>
                             <div class="flex items-center gap-3 px-4 py-2 text-sm text-slate-700 sm:hidden"><x-ui.icon name="globe" class="size-4 text-slate-400" /><a href="{{ route('locale', 'en') }}" class="{{ app()->getLocale() === 'en' ? 'font-semibold' : '' }}">EN</a><a href="{{ route('locale', 'rw') }}" class="{{ app()->getLocale() === 'rw' ? 'font-semibold' : '' }}">RW</a></div>
                             <form method="POST" action="{{ route('logout') }}" class="border-t border-slate-100">@csrf

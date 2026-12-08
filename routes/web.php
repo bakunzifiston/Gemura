@@ -4,6 +4,7 @@ use App\Crud\CrudRoutes;
 use App\Http\Controllers\Account\AccountSwitchController;
 use App\Http\Controllers\Account\MemberController;
 use App\Http\Controllers\Account\MemberRoleController;
+use App\Http\Controllers\Account\RoleRequestController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\Community\FeedController;
@@ -36,6 +37,7 @@ use App\Http\Controllers\Platform\AccountDirectoryController;
 use App\Http\Controllers\Platform\AuditLogController;
 use App\Http\Controllers\Platform\OnboardingReviewController;
 use App\Http\Controllers\Platform\RegionalSupervisionController;
+use App\Http\Controllers\Platform\RoleRequestController as PlatformRoleRequestController;
 use App\Http\Controllers\Platform\SupportAccessController;
 use App\Http\Controllers\Platform\UserDirectoryController;
 use App\Http\Controllers\Reports\DashboardController;
@@ -102,6 +104,8 @@ Route::middleware('auth')->group(function () {
         Route::post('/members', [MemberController::class, 'store'])->name('members.store');
         Route::post('/members/{link}/status', [MemberController::class, 'status'])->whereUuid('link')->name('members.status');
         Route::post('/account/members/{member}/role', [MemberRoleController::class, 'update'])->name('account.members.role');
+        Route::get('/account/role-request', [RoleRequestController::class, 'create'])->name('account.role-request');
+        Route::post('/account/role-request', [RoleRequestController::class, 'store'])->middleware('throttle:10,1,role-request')->name('account.role-request.store');
 
         foreach (config('crud.resources') as $class) {
             $resource = app($class);
@@ -181,6 +185,8 @@ Route::middleware('auth')->group(function () {
         Route::post('/accounts/{account}/status', [AccountDirectoryController::class, 'status'])->whereUuid('account')->middleware('can:platform.accounts.manage')->name('accounts.status');
         Route::get('/users', [UserDirectoryController::class, 'index'])->middleware('can:platform.users.view')->name('users.index');
         Route::post('/users/{user}/status', [UserDirectoryController::class, 'status'])->whereUuid('user')->middleware('can:platform.users.manage')->name('users.status');
+        Route::get('/role-requests', [PlatformRoleRequestController::class, 'index'])->middleware('can:platform.users.manage')->name('role-requests.index');
+        Route::post('/role-requests/{id}', [PlatformRoleRequestController::class, 'decide'])->whereUuid('id')->middleware('can:platform.users.manage')->name('role-requests.decide');
         Route::get('/audit', [AuditLogController::class, 'index'])->middleware('can:platform.audit.view')->name('audit.index');
         Route::get('/supervisors', [RegionalSupervisionController::class, 'index'])->middleware('can:platform.accounts.view')->name('supervisors.index');
         Route::post('/supervisors', [RegionalSupervisionController::class, 'store'])->middleware('can:platform.accounts.manage')->name('supervisors.store');

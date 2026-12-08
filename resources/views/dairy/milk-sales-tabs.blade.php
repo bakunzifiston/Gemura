@@ -7,3 +7,9 @@
         </a>
     @endforeach
 </nav>
+@if (($extra['review'] ?? 0) > 0 || ($extra['reviewing'] ?? false))
+    <div class="mb-4 flex flex-wrap items-center gap-3">
+        <a href="{{ route($resource->routeName('index'), ($extra['reviewing'] ?? false) ? [] : ['review' => 1]) }}" @if ($extra['reviewing'] ?? false) aria-current="page" @endif class="badge {{ ($extra['reviewing'] ?? false) ? 'badge-warning' : 'badge-neutral' }}">{{ __('dairy.sale.tab_review') }} · {{ $extra['review'] }}</a>
+        @if ($extra['reviewing'] ?? false)<p class="text-sm text-slate-600">{{ __('dairy.sale.review_note') }}</p>@endif
+    </div>
+@endif

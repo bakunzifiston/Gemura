@@ -12,6 +12,8 @@ return [
     'sale' => [
         'tab_sold' => 'Byagurishijwe',
         'tab_bought' => 'Byaguzwe',
+        'tab_review' => 'Bisaba isuzuma',
+        'review_note' => 'Iri gurisha risa n\'iridasanzwe (itariki idashoboka, konti imwe ku mpande zombi, kwishyura igurisha ryahagaritswe, rishobora kuba kabiri, konti isimbura cyangwa nta mubano). Ryabitswe uko ryanditswe; nta cyahinduwe.',
         'tabs_label' => 'Muyunguruze ukurikije icyerekezo',
         'notify' => [
             'created_title' => 'Igurisha ry\'amata rishya',
