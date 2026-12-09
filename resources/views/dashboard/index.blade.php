@@ -31,9 +31,16 @@
         </section>
     @endif
 
+    @if ($profile === 'platform' && ! empty($data['month']))
+        <form method="GET" action="{{ route('platform.dashboard') }}" class="mb-4 flex flex-wrap items-end gap-3" aria-label="{{ __('dashboard.pkpi.month') }}">
+            <div><label for="month" class="label text-xs text-slate-500">{{ __('dashboard.pkpi.month') }}</label><input id="month" name="month" type="month" max="{{ now()->format('Y-m') }}" value="{{ $data['month'] }}" class="input input-sm w-auto"></div>
+            <button class="btn btn-secondary btn-sm"><x-ui.icon name="check" class="size-4" />{{ __('dashboard.pkpi.show') }}</button>
+        </form>
+    @endif
+
     @if ($data['kpis'] !== [])
-        <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="{{ __('dashboard.kpis') }}">
-            @foreach ($data['kpis'] as $k)<x-ui.kpi :label="$k['label']" :value="$k['value']" :icon="$k['icon']" :href="$k['href']" :hint="$k['hint']" />@endforeach
+        <section class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-label="{{ __('dashboard.kpis') }}">
+            @foreach ($data['kpis'] as $k)<x-ui.kpi :label="$k['label']" :value="$k['value']" :icon="$k['icon']" :href="$k['href']" :hint="$k['hint']" :trend="$k['trend'] ?? null" />@endforeach
         </section>
     @endif
 

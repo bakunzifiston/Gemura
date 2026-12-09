@@ -4,6 +4,7 @@ use App\Crud\CrudRoutes;
 use App\Http\Controllers\Account\AccountSwitchController;
 use App\Http\Controllers\Account\MemberController;
 use App\Http\Controllers\Account\MemberRoleController;
+use App\Http\Controllers\Account\ProfileController;
 use App\Http\Controllers\Account\RoleRequestController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordResetController;
@@ -35,7 +36,9 @@ use App\Http\Controllers\Market\OrderActionController;
 use App\Http\Controllers\Market\ProductActionController;
 use App\Http\Controllers\Platform\AccountDirectoryController;
 use App\Http\Controllers\Platform\AuditLogController;
+use App\Http\Controllers\Platform\DataHealthController;
 use App\Http\Controllers\Platform\OnboardingReviewController;
+use App\Http\Controllers\Platform\OnboardingWizardController;
 use App\Http\Controllers\Platform\RegionalSupervisionController;
 use App\Http\Controllers\Platform\RoleRequestController as PlatformRoleRequestController;
 use App\Http\Controllers\Platform\SupportAccessController;
@@ -68,6 +71,11 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/account/select', [AccountSwitchController::class, 'index'])->name('account.select');
     Route::post('/account/switch', [AccountSwitchController::class, 'store'])->name('account.switch');
+
+    // My profile: a person's own details and password (no id in the route: it is always the signed-in person).
+    Route::get('/profile', [ProfileController::class, 'edit'])->middleware('account:optional')->name('profile.edit');
+    Route::put('/profile', [ProfileController::class, 'update'])->middleware('throttle:20,1,profile')->name('profile.update');
+    Route::put('/profile/password', [ProfileController::class, 'password'])->middleware('throttle:10,1,profile-password')->name('profile.password');
 
     // Community: personal and platform-wide, so it works without an active account.
     Route::middleware(['account:optional', 'throttle:240,1'])->group(function () {
@@ -181,6 +189,8 @@ Route::middleware('auth')->group(function () {
     Route::prefix('platform')->name('platform.')->group(function () {
         Route::get('/accounts', [AccountDirectoryController::class, 'index'])->middleware('can:platform.accounts.view')->name('accounts.index');
         Route::get('/dashboard', [DashboardController::class, 'platform'])->middleware('can:platform.accounts.view')->name('dashboard');
+        Route::get('/accounts/{account}/edit', [AccountDirectoryController::class, 'edit'])->whereUuid('account')->middleware('can:platform.accounts.manage')->name('accounts.edit');
+        Route::put('/accounts/{account}', [AccountDirectoryController::class, 'update'])->whereUuid('account')->middleware('can:platform.accounts.manage')->name('accounts.update');
         Route::get('/accounts/{account}', [AccountDirectoryController::class, 'show'])->whereUuid('account')->middleware('can:platform.accounts.view')->name('accounts.show');
         Route::post('/accounts/{account}/status', [AccountDirectoryController::class, 'status'])->whereUuid('account')->middleware('can:platform.accounts.manage')->name('accounts.status');
         Route::get('/users', [UserDirectoryController::class, 'index'])->middleware('can:platform.users.view')->name('users.index');
@@ -188,12 +198,19 @@ Route::middleware('auth')->group(function () {
         Route::get('/role-requests', [PlatformRoleRequestController::class, 'index'])->middleware('can:platform.users.manage')->name('role-requests.index');
         Route::post('/role-requests/{id}', [PlatformRoleRequestController::class, 'decide'])->whereUuid('id')->middleware('can:platform.users.manage')->name('role-requests.decide');
         Route::get('/audit', [AuditLogController::class, 'index'])->middleware('can:platform.audit.view')->name('audit.index');
+        Route::get('/data-health', [DataHealthController::class, 'index'])->middleware('can:platform.accounts.view')->name('data-health');
         Route::get('/supervisors', [RegionalSupervisionController::class, 'index'])->middleware('can:platform.accounts.view')->name('supervisors.index');
         Route::post('/supervisors', [RegionalSupervisionController::class, 'store'])->middleware('can:platform.accounts.manage')->name('supervisors.store');
         Route::delete('/supervisors/{link}', [RegionalSupervisionController::class, 'destroy'])->whereUuid('link')->middleware('can:platform.accounts.manage')->name('supervisors.destroy');
         Route::middleware('can:platform.onboarding.review')->prefix('onboarding')->name('onboarding.')->group(function () {
             Route::get('/', [OnboardingReviewController::class, 'index'])->name('index');
+            Route::get('/new/{step?}', [OnboardingWizardController::class, 'show'])->whereNumber('step')->name('create');
+            Route::post('/new/{step}', [OnboardingWizardController::class, 'save'])->whereNumber('step')->name('save');
+            Route::delete('/new', [OnboardingWizardController::class, 'clear'])->name('clear');
+            Route::get('/locations', [OnboardingWizardController::class, 'locations'])->name('locations');
             Route::get('/{submission}', [OnboardingReviewController::class, 'show'])->whereUuid('submission')->name('show');
+            Route::get('/{submission}/edit', [OnboardingReviewController::class, 'edit'])->whereUuid('submission')->name('edit');
+            Route::put('/{submission}', [OnboardingReviewController::class, 'update'])->whereUuid('submission')->name('update');
             Route::post('/{submission}/review', [OnboardingReviewController::class, 'review'])->whereUuid('submission')->name('review');
         });
         Route::post('/support', [SupportAccessController::class, 'store'])->middleware('can:platform.account_data.view')->name('support.start');

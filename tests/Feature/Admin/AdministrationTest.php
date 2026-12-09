@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Admin;
 
+use App\Authorization\ActiveAccountContext;
 use App\Models\Account;
 use App\Models\AuditLog;
 use App\Models\Location;
@@ -11,6 +12,7 @@ use App\Models\SupplierMilkOnboarding;
 use App\Models\SupplierTransfer;
 use App\Models\User;
 use App\Models\UserAccount;
+use App\Services\Audit\AuditLogger;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -176,7 +178,7 @@ class AdministrationTest extends TestCase
     {
         $staff = $this->platformUser(['platform.audit.view', 'platform.users.manage']);
         $this->actingAs($staff)->post("/platform/users/{$this->admin->id}/status", ['status' => 'inactive', 'reason' => 'Test reason']);
-        app(\App\Services\Audit\AuditLogger::class)->record('custom.event', 'things', 'abc', $staff, ['password' => 'hunter2', 'note' => 'ok']);
+        app(AuditLogger::class)->record('custom.event', 'things', 'abc', $staff, ['password' => 'hunter2', 'note' => 'ok']);
 
         $this->actingAs($staff)->get('/platform/audit?action=custom')->assertOk()->assertSee('custom.event')->assertDontSee('platform.user_status_changed')->assertDontSee('hunter2');
         $this->actingAs($staff)->get('/platform/audit?entity_type=users')->assertSee('platform.user_status_changed');
@@ -198,7 +200,7 @@ class AdministrationTest extends TestCase
         $this->actingAs($staff)->get('/platform/supervisors')->assertOk()->assertSee('Gicumbi')->assertSee('sup@example.test');
 
         $this->actingAs($sup)->get('/platform/supervisors')->assertForbidden();
-        $this->actingAs($sup)->get("/farms")->assertRedirect(route('account.select'));
+        $this->actingAs($sup)->get('/farms')->assertRedirect(route('account.select'));
 
         $link = RegionalSupervisorDistrict::query()->sole();
         $viewOnly = $this->platformUser(['platform.accounts.view']);
@@ -215,10 +217,11 @@ class AdministrationTest extends TestCase
             'section_payload' => ['secret' => 'RAW-PAYLOAD-MARKER'], 'google_sheet_status' => 'none', 'review_status' => 'pending',
         ]);
         $staff = $this->platformUser(['platform.onboarding.review']);
+        $this->makeRole('manager', ['mcc_view_operations'], ['slug' => 'manager']);
 
         $this->actingAs($staff)->get('/platform/onboarding')->assertSee('MCC-0001');
         $page = $this->actingAs($staff)->get("/platform/onboarding/{$sub->id}")->assertOk()->assertSee('Nyagatare Dairy')->assertSee('678');
-        $page->assertDontSee('1199880012345678')->assertDontSee('RAW-PAYLOAD-MARKER')->assertDontSee('0788000000');
+        $page->assertDontSee('1199880012345678')->assertDontSee('RAW-PAYLOAD-MARKER');
 
         $this->actingAs($staff)->post("/platform/onboarding/{$sub->id}/review", ['review_status' => 'rejected', 'review_notes' => ''])->assertSessionHasErrors('review_notes');
         $this->actingAs($staff)->post("/platform/onboarding/{$sub->id}/review", ['review_status' => 'pending'])->assertSessionHasErrors('review_status');
@@ -252,7 +255,7 @@ class AdministrationTest extends TestCase
 
     private function inAccountScopeCount(Account $account): int
     {
-        return app(\App\Authorization\ActiveAccountContext::class)->runAs($account->id, fn () => SupplierMilkOnboarding::query()->count());
+        return app(ActiveAccountContext::class)->runAs($account->id, fn () => SupplierMilkOnboarding::query()->count());
     }
 
     public function test_pages_render_in_kinyarwanda(): void

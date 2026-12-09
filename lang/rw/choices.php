@@ -67,6 +67,7 @@ return [
         'duplicate_probable' => 'Birashoboka ko ari kabiri',
         'duplicate_possible' => 'Hashobora kuba kabiri',
         'placeholder_party' => 'Konti isimbura',
+        'legacy_walk_in' => 'Ibya kera',
         'no_relationship' => 'Nta mubano',
     ],
     'credit_state' => [

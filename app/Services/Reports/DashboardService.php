@@ -62,6 +62,9 @@ class DashboardService
     /** 'farm' or 'mcc': decides which block leads and which commercial blocks the other one hides. */
     private string $primary = 'farm';
 
+    /** The month (YYYY-MM) of the platform overview, or null when the page has none. */
+    private ?string $month = null;
+
     public function __construct(private readonly PermissionService $permissions) {}
 
     /**
@@ -101,7 +104,7 @@ class DashboardService
 
         return [
             'profile' => $platform && ! $tenant ? 'platform' : ($mcc ? 'mcc' : 'farm'),
-            'kpis' => $this->kpis, 'charts' => $this->charts, 'lists' => $this->lists, 'alerts' => $this->alerts,
+            'kpis' => $this->kpis, 'charts' => $this->charts, 'lists' => $this->lists, 'alerts' => $this->alerts, 'month' => $this->month,
         ];
     }
 
@@ -324,10 +327,18 @@ class DashboardService
             return;
         }
 
-        $count = MilkSale::query()->where('status', '!=', 'deleted')->whereRaw('('.MilkSale::REVIEW_SQL.') is not null')->count();
+        $active = $this->accountId();
+        $attention = fn () => MilkSale::query()->where('milk_sales.status', '!=', 'deleted')->whereRaw(MilkSale::attentionSql());
 
-        if ($count > 0) {
-            $this->alert('info', __('dashboard.alerts.sales_review', ['count' => $count]), route('milk-sales.index', ['review' => 1]));
+        // A collection centre keeps its sales and its collection on two pages, so it gets one alert per page; others get one.
+        $pages = $this->primary === 'mcc'
+            ? [['direction' => 'sold', 'count' => $attention()->where('milk_sales.supplier_account_id', $active)->count()], ['direction' => 'bought', 'count' => $attention()->where('milk_sales.customer_account_id', $active)->count()]]
+            : [['direction' => null, 'count' => $attention()->count()]];
+
+        foreach ($pages as $page) {
+            if ($page['count'] > 0) {
+                $this->alert('info', __($page['direction'] === 'bought' ? 'dashboard.alerts.collection_review' : 'dashboard.alerts.sales_review', ['count' => $page['count']]), route('milk-sales.index', array_filter(['review' => 1, 'direction' => $page['direction']])));
+            }
         }
     }
 
@@ -364,6 +375,14 @@ class DashboardService
         $realUsers = fn () => DB::table('users')->whereNotIn('id', $tests->userIds());
 
         if ($can('platform.accounts.view')) {
+            // The month overview: MCCs and users always; the business aggregates only with platform.analytics.view.
+            $service = app(PlatformKpiService::class);
+            $this->month = $service->normalise(request()->query('month'));
+
+            foreach ($service->cards($this->month, $can('platform.analytics.view')) as $card) {
+                $this->kpis[] = ['label' => $card['label'], 'value' => $card['value'], 'icon' => $card['icon'], 'href' => $card['href'], 'hint' => $card['hint'], 'trend' => $card['trend']];
+            }
+
             $this->kpi('dashboard.stats.accounts_active', number_format($realAccounts()->where('status', 'active')->count()), 'building', route('platform.accounts.index'), __('dashboard.stats.inactive_hint', ['count' => $realAccounts()->where('status', 'inactive')->count()]));
             $this->kpi('dashboard.stats.supervisors', number_format(RegionalSupervisorDistrict::query()->distinct('user_id')->count('user_id')), 'pin', route('platform.supervisors.index'));
             $accounts = $realAccounts()->orderByDesc('created_at')->limit(5)->get(['id', 'name', 'type', 'status', 'created_at']);
@@ -466,9 +485,9 @@ class DashboardService
         return ['text' => trans()->has("enums.{$enum}.{$value}") ? __("enums.{$enum}.{$value}") : $value, 'tone' => StatusTone::for($value)];
     }
 
-    private function kpi(string $label, string $value, string $icon, ?string $href = null, ?string $hint = null): void
+    private function kpi(string $label, string $value, string $icon, ?string $href = null, ?string $hint = null, ?array $trend = null): void
     {
-        $this->kpis[] = ['label' => __($label), 'value' => $value, 'icon' => $icon, 'href' => $href, 'hint' => $hint];
+        $this->kpis[] = ['label' => __($label), 'value' => $value, 'icon' => $icon, 'href' => $href, 'hint' => $hint, 'trend' => $trend];
     }
 
     /**

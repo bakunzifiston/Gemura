@@ -2,8 +2,11 @@
 
 // Kinyarwanda: written without a native proofreader; review before release.
 return [
+    'directory_mccs' => 'MCC',
+    'directory_inactive_mccs' => 'MCC zahagaritswe',
     'home' => 'Incamake',
     'groups' => [
+        'directory' => 'Urutonde',
         'reference' => 'Amakuru shingiro',
         'account' => 'Konti',
         'community' => 'Umuryango',
@@ -34,6 +37,7 @@ return [
     'milk_production' => 'Umusaruro w\'amata',
     'supplier_relationships' => 'Abatanga n\'abagura',
     'milk_sales' => 'Igurisha ry\'amata',
+    'milk_collection' => 'Ikusanya ry\'amata',
     'rejection_reasons' => 'Impamvu zo kwanga',
     'gate_deliveries' => 'Iyakirwa ku muryango',
     'manifests' => 'Manifesti',
@@ -79,4 +83,5 @@ return [
     'dashboard' => 'Ikibaho',
     'reports' => 'Raporo',
     'platform_dashboard' => 'Incamake y\'ihuriro',
+    'data_health' => 'Ubuzima bw\'amakuru',
 ];

@@ -273,9 +273,10 @@ class MilkCommerceTest extends TestCase
         $this->post("/milk-sales/{$sale->id}/transition", ['to' => 'cancelled', 'reason' => 'x'])->assertNotFound();
         $this->getJson('/milk-sales')->assertJsonCount(0, 'data');
 
-        foreach (['farmUser' => 'farm', 'mccUser' => 'mcc'] as $user => $account) {
-            $this->inAccount($w[$user], $w[$account])->getJson('/milk-sales')->assertJsonCount(1, 'data');
-        }
+        // the farm sees the sale on its sales page; the collection centre sees it on its COLLECTION page (never mixed with its sales)
+        $this->inAccount($w['farmUser'], $w['farm'])->getJson('/milk-sales')->assertJsonCount(1, 'data');
+        $this->inAccount($w['mccUser'], $w['mcc'])->getJson('/milk-sales?direction=bought')->assertJsonCount(1, 'data');
+        $this->inAccount($w['mccUser'], $w['mcc'])->getJson('/milk-sales')->assertJsonCount(0, 'data');
     }
 
     public function test_sales_permissions_use_the_legacy_role_codes(): void

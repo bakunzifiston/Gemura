@@ -18,14 +18,14 @@ class Navigation
         'nav.farms' => 'farm', 'nav.animals' => 'paw', 'nav.animal_weights' => 'scale', 'nav.animal_health' => 'heart', 'nav.animal_breeding' => 'paw', 'nav.animal_calving' => 'paw',
         'nav.poultry' => 'egg', 'nav.flock_records' => 'clipboard', 'nav.flock_movements' => 'truck',
         'nav.pigs' => 'paw', 'nav.pig_weights' => 'scale', 'nav.pig_farrowings' => 'heart',
-        'nav.milk_production' => 'drop', 'nav.supplier_relationships' => 'users', 'nav.milk_sales' => 'receipt', 'nav.rejection_reasons' => 'flag',
+        'nav.milk_production' => 'drop', 'nav.supplier_relationships' => 'users', 'nav.milk_sales' => 'receipt', 'nav.milk_collection' => 'drop', 'nav.rejection_reasons' => 'flag',
         'nav.gate_deliveries' => 'truck', 'nav.manifests' => 'file', 'nav.test_results' => 'clipboard', 'nav.credit_events' => 'coins', 'nav.supplier_transfers' => 'truck',
         'nav.staff_shifts' => 'clock', 'nav.cooling_tanks' => 'drop', 'nav.facility_status' => 'factory', 'nav.operational_profile' => 'cog',
         'nav.journal' => 'book', 'nav.trial_balance' => 'scale', 'nav.chart_of_accounts' => 'book', 'nav.payroll_runs' => 'cash', 'nav.payslips' => 'receipt', 'nav.charges' => 'tag',
         'nav.payroll_suppliers' => 'users', 'nav.loans' => 'coins', 'nav.wallets' => 'wallet',
         'nav.marketplace' => 'bag', 'nav.orders' => 'cart', 'nav.products' => 'box', 'nav.inventory_summary' => 'chart', 'nav.inventory_sales' => 'receipt',
         'nav.feed' => 'chat', 'nav.stories' => 'star', 'nav.bookmarks' => 'bookmark', 'nav.notifications' => 'bell', 'nav.rewards' => 'star',
-        'nav.platform_dashboard' => 'grid', 'nav.platform_users' => 'users', 'nav.role_requests' => 'inbox', 'nav.platform_accounts' => 'building', 'nav.supervisors' => 'pin', 'nav.onboarding' => 'inbox',
+        'nav.platform_dashboard' => 'grid', 'nav.platform_users' => 'users', 'nav.role_requests' => 'inbox', 'nav.platform_accounts' => 'building', 'nav.directory_mccs' => 'factory', 'nav.directory_inactive_mccs' => 'factory', 'nav.supervisors' => 'pin', 'nav.data_health' => 'shield', 'nav.onboarding' => 'inbox',
         'nav.audit' => 'clock', 'nav.moderation' => 'flag', 'nav.categories' => 'tag', 'nav.inventory_items' => 'box', 'nav.inventory_categories' => 'tag',
         'nav.species' => 'paw', 'nav.breeds' => 'paw', 'nav.payroll_periods' => 'calendar', 'nav.platform_chart' => 'book',
     ];
@@ -35,7 +35,7 @@ class Navigation
 
     private const GROUP_ICONS = [
         'nav.groups.overview' => 'home', 'nav.groups.farm' => 'farm', 'nav.groups.poultry' => 'egg', 'nav.groups.pigs' => 'paw', 'nav.groups.dairy' => 'drop',
-        'nav.groups.mcc' => 'factory', 'nav.groups.account' => 'chart', 'nav.groups.finance' => 'wallet', 'nav.groups.market' => 'bag', 'nav.groups.community' => 'chat', 'nav.groups.platform' => 'shield', 'nav.groups.reference' => 'tag',
+        'nav.groups.mcc' => 'factory', 'nav.groups.account' => 'chart', 'nav.groups.finance' => 'wallet', 'nav.groups.market' => 'bag', 'nav.groups.community' => 'chat', 'nav.groups.platform' => 'shield', 'nav.groups.directory' => 'building', 'nav.groups.reference' => 'tag',
     ];
 
     /**
@@ -44,7 +44,9 @@ class Navigation
     public function for(User $user): array
     {
         $groups = [];
-        $hideFarm = app(AccountProfile::class)->hidesFarmScreens($user);
+        $profile = app(AccountProfile::class);
+        $hideFarm = $profile->hidesFarmScreens($user);
+        $collecting = $profile->isCollectionCentre($user);
 
         foreach (config('navigation.groups') as $group) {
             $items = [];
@@ -54,15 +56,25 @@ class Navigation
             }
 
             foreach ($group['items'] as $item) {
-                if (! $this->allowed($item['can'] ?? null) || ($hideFarm && $item['label'] === 'nav.milk_production')) {
+                if (! $this->allowed($item['can'] ?? null) || ($hideFarm && $item['label'] === 'nav.milk_production') || (($item['only'] ?? null) === 'collection_centre' && ! $collecting)) {
                     continue;
+                }
+
+                // An item may be one TAB of a page (milk-sales?direction=bought): it is active only on that tab, and the plain
+                // page item is not highlighted while the collection tab is open.
+                $tab = $item['query'] ?? ($collecting ? ($item['unless_query'] ?? null) : null);
+                $onPage = request()->routeIs(($item['match'] ?? $item['route']).'*');
+                $onTab = $tab === null || (request()->query($tab[0]) === $tab[1]) === isset($item['query']);
+                // The plain directory item is not highlighted while one of its filtered views (MCCs, Inactive MCCs) is open.
+                if (isset($item['unless_param']) && request()->query($item['unless_param']) !== null) {
+                    $onTab = false;
                 }
 
                 $items[] = [
                     'icon' => self::ICONS[$item['label']] ?? 'dot',
                     'label' => $item['label'],
-                    'url' => route($item['route']),
-                    'active' => request()->routeIs(($item['match'] ?? $item['route']).'*'),
+                    'url' => route($item['route'], $item['params'] ?? []),
+                    'active' => $onPage && $onTab,
                 ];
             }
 

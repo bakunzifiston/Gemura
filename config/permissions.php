@@ -54,6 +54,8 @@ return [
         'platform.roles.manage',
         'platform.audit.view',
         'platform.account_data.view',
+        // Aggregated, non-identifying business figures over all accounts (litres, rejection rate, milk value, loans) on the platform dashboard.
+        'platform.analytics.view',
         // Species and breeds are global reference data shared by every account.
         'platform.reference_data.manage',
         // The shared chart of accounts and the payroll calendar.

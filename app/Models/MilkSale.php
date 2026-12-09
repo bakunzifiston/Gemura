@@ -21,12 +21,14 @@ class MilkSale extends Model
     /**
      * SQL expression: the first reason a sale needs human review, or NULL. Nothing is stored or changed; the flags are derived from the
      * data so they stay honest. Priority: implausible date, same account on both sides, payment on a cancelled/rejected sale,
-     * probable and possible duplicates, placeholder counterparty (the legacy "System" account), no supplier relationship.
+     * probable and possible duplicates, LEGACY walk-in (the verified GAHENGERI "System" convention, see config/legacy_walk_in.php),
+     * any other placeholder counterparty, no supplier relationship.
      *
      * A "duplicate" is another live sale with the same supplier, customer, time and litres. Two sales that both carry DIFFERENT legacy
      * ids come from different records of the old system (its import stamped many deliveries with one timestamp) and are not flagged.
+     * `legacy_walk_in` is informational and is NOT counted as needing attention (see attentionSql()).
      */
-    public const REVIEW_SQL = <<<'SQL'
+    private const REVIEW_TEMPLATE = <<<'SQL'
 case
   when milk_sales.sale_at < timestamp '2000-01-01' then 'date_implausible'
   when milk_sales.supplier_account_id = milk_sales.customer_account_id then 'same_party'
@@ -37,10 +39,35 @@ case
   when exists (select 1 from milk_sales d where d.id <> milk_sales.id and d.status <> 'deleted' and d.supplier_account_id = milk_sales.supplier_account_id and d.customer_account_id = milk_sales.customer_account_id
         and d.sale_at = milk_sales.sale_at and d.quantity = milk_sales.quantity
         and (milk_sales.legacy_id is null or d.legacy_id is null or d.legacy_id = milk_sales.legacy_id)) then 'duplicate_possible'
-  when exists (select 1 from accounts p where p.id in (milk_sales.supplier_account_id, milk_sales.customer_account_id) and p.name = 'System' and not exists (select 1 from user_accounts m where m.account_id = p.id)) then 'placeholder_party'
+  when milk_sales.legacy_id is not null and milk_sales.status = 'accepted'
+        and (milk_sales.supplier_account_id in (%WALK_IN%) or milk_sales.customer_account_id in (%WALK_IN%))
+        and exists (select 1 from accounts p where p.id in (milk_sales.supplier_account_id, milk_sales.customer_account_id) and p.name = %PLACEHOLDER% and not exists (select 1 from user_accounts m where m.account_id = p.id)) then 'legacy_walk_in'
+  when exists (select 1 from accounts p where p.id in (milk_sales.supplier_account_id, milk_sales.customer_account_id) and p.name = %PLACEHOLDER% and not exists (select 1 from user_accounts m where m.account_id = p.id)) then 'placeholder_party'
   when not exists (select 1 from suppliers_customers r where r.supplier_account_id = milk_sales.supplier_account_id and r.customer_account_id = milk_sales.customer_account_id) then 'no_relationship'
 end
 SQL;
+
+    /** The review expression with the verified walk-in accounts of config/legacy_walk_in.php filled in (ids are validated as UUIDs). */
+    public static function reviewSql(): string
+    {
+        $ids = array_values(array_filter(array_keys((array) config('legacy_walk_in.accounts')), fn ($id) => preg_match('/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i', (string) $id) === 1));
+        $list = $ids === [] ? "'00000000-0000-0000-0000-000000000000'" : implode(', ', array_map(fn ($id) => "'".strtolower($id)."'", $ids));
+        $name = "'".str_replace("'", "''", (string) config('legacy_walk_in.placeholder_name'))."'";
+
+        return str_replace(['%WALK_IN%', '%PLACEHOLDER%'], [$list, $name], self::REVIEW_TEMPLATE);
+    }
+
+    /** Sales that need a person's attention: flagged, and not just a legacy walk-in record. The badge and the review list both use this. */
+    public static function attentionSql(): string
+    {
+        return 'coalesce(('.self::reviewSql()."), '') not in ('', 'legacy_walk_in')";
+    }
+
+    /** Sales recognised as the verified legacy walk-in convention (shown as "Legacy", kept inspectable). */
+    public static function legacySql(): string
+    {
+        return 'coalesce(('.self::reviewSql()."), '') = 'legacy_walk_in'";
+    }
 
     /** The total of a sale: quantity x unit price, rounded half-up to two decimals. Every screen, payment and payroll uses this. */
     public static function lineTotal(string|float $quantity, string|float $unitPrice): string

@@ -1,9 +1,9 @@
 @extends('layouts.app')
 @section('title', __("resources.{$resource->slug()}.title"))
 @section('content')
-    @php($createUrl = ($resource->createLink() && \Illuminate\Support\Facades\Gate::allows($resource->createLink()['ability'], $resource->model())) ? route($resource->createLink()['route']) : ($canCreate ? route($resource->routeName('create')) : null))
+    @php($createUrl = ($resource->createLink() && \Illuminate\Support\Facades\Gate::allows($resource->createLink()['ability'], $resource->model())) ? route($resource->createLink()['route'], $resource->createLink()['params'] ?? []) : ($canCreate ? route($resource->routeName('create')) : null))
     @php($filtered = $q !== '' || array_filter($filters))
-    @php($listTitle = __("resources.{$resource->slug()}.title"))
+    @php($listTitle = $resource->listTitle() ?? __("resources.{$resource->slug()}.title"))
     <x-ui.page-header :title="$listTitle">
         <x-slot:actions>
             @foreach ($resource->indexLinks() as $link)<a href="{{ route($link['route']) }}" class="btn btn-secondary"><x-ui.icon :name="$link['icon']" class="size-4" />{{ $link['label'] }}</a>@endforeach

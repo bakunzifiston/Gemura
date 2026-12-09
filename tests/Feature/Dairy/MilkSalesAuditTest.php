@@ -68,7 +68,7 @@ class MilkSalesAuditTest extends TestCase
         $this->assertSame('11.08', MilkSale::lineTotal('10.55', '1.05'));
         $this->assertSame('11.08', $this->unscoped(fn () => DB::table('milk_sales')->selectRaw(MilkSale::TOTAL_SQL.' as t')->where('id', $sale->id)->value('t')));
         $this->asMcc("/milk-sales/{$sale->id}")->assertOk()->assertSee('11.08');
-        $this->asMcc('/milk-sales')->assertSee('11.08');
+        $this->asMcc('/milk-sales?direction=bought')->assertSee('11.08');
 
         $this->pay($sale, '11.09')->assertSessionHasErrors(['amount' => __('resources.errors.exceeds_outstanding')]);
         $this->pay($sale, '11.08')->assertSessionHasNoErrors();
@@ -103,14 +103,14 @@ class MilkSalesAuditTest extends TestCase
         $this->pay($sale, '10000', 'REF-1')->assertSessionHasNoErrors();
 
         $this->assertSame('unpaid', $this->unscoped(fn () => $sale->fresh()->payment_status), 'the stored vocabulary stays unpaid|paid');
-        $this->asMcc('/milk-sales')->assertSee('Partly paid')->assertSee('35000.00');
+        $this->asMcc('/milk-sales?direction=bought')->assertSee('Partly paid')->assertSee('35000.00');
         $this->asMcc("/milk-sales/{$sale->id}")->assertSee('35,000.00');
         $this->asMcc('/supplier-relationships')->assertSee('35000.00'); // the supplier balance agrees
 
         $this->pay($sale, '10000', 'REF-1')->assertSessionHasErrors('reference');
         $this->pay($sale, '35000.01')->assertSessionHasErrors('amount');
         $this->pay($sale, '35000')->assertSessionHasNoErrors();
-        $this->asMcc('/milk-sales')->assertSee('Paid')->assertDontSee('Partly paid');
+        $this->asMcc('/milk-sales?direction=bought')->assertSee('Paid')->assertDontSee('Partly paid');
     }
 
     // ------------------------------------------------------------------ lists
@@ -123,15 +123,21 @@ class MilkSalesAuditTest extends TestCase
         $sold = $this->saleBetween($this->mcc, $buyer, $this->mccUser, ['status' => 'accepted', 'sale_at' => now()->subHour(), 'unit_price' => '700']);
         $gone = $this->sale(['status' => 'deleted', 'quantity' => '777.00']);
 
-        $html = $this->asMcc('/milk-sales')->assertOk()->getContent();
-        $this->assertMatchesRegularExpression('/Farmer Alice.*?badge[^>]*>\s*Bought\s*</s', $html);
-        $this->assertMatchesRegularExpression('/Kigali Dairy Shop.*?badge[^>]*>\s*Sold\s*</s', $html);
-        $this->assertStringNotContainsString('777.00', $html, 'soft-deleted sales are not listed');
-        $this->assertMatchesRegularExpression('/Sold\s*<span[^>]*>1<\/span>/', $html);
-        $this->assertMatchesRegularExpression('/Bought\s*<span[^>]*>1<\/span>/', $html);
+        // a collection centre keeps its sales and its collection on separate pages, with no tabs
+        $sales = $this->asMcc('/milk-sales')->assertOk()->getContent();
+        $this->assertStringContainsString('Kigali Dairy Shop', $sales);
+        $this->assertStringNotContainsString('>'.__('resources.milk-sales.fields.sale_direction').'<', $sales, 'a single-direction page has no direction column');
+        $this->assertStringNotContainsString(__('resources.milk-sales.fields.notes').'</th>', $sales, 'notes stay on the detail page');
+        $this->assertStringNotContainsString('Farmer Alice', $sales);
+        $this->assertStringNotContainsString('aria-label="'.__('dairy.sale.tabs_label').'"', $sales);
 
+        $collection = $this->asMcc('/milk-sales?direction=bought')->assertOk()->getContent();
+        $this->assertStringContainsString('Farmer Alice', $collection);
+        $this->assertStringNotContainsString('Kigali Dairy Shop', $collection);
+        $this->assertStringNotContainsString('777.00', $collection, 'soft-deleted sales are not listed');
+
+        // a direction other than "bought" is read as sales
         $this->asMcc('/milk-sales?direction=sold')->assertSee('Kigali Dairy Shop')->assertDontSee('Farmer Alice');
-        $this->asMcc('/milk-sales?direction=bought')->assertSee('Farmer Alice')->assertDontSee('Kigali Dairy Shop');
         $this->assertNotNull($bought->id.$sold->id);
     }
 
@@ -207,7 +213,7 @@ class MilkSalesAuditTest extends TestCase
     {
         $pending = $this->saleBetween($this->farm, $this->mcc, $this->farmUser, ['status' => 'pending', 'sale_at' => now()->subHour()]);
 
-        $this->inAccount($this->mccUser, $this->mcc)->withSession(['locale' => 'rw'])->get('/milk-sales')->assertOk()->assertSee(__('dairy.sale.tab_bought', [], 'rw'));
+        $this->inAccount($this->mccUser, $this->mcc)->withSession(['locale' => 'rw'])->get('/milk-sales')->assertOk()->assertSee(__('dairy.sale.tab_collection', [], 'rw'));
         $this->move($pending, 'accepted', '', $this->farmUser, $this->farm)->assertSessionHasErrors('status');
         $this->assertSame('pending', $this->unscoped(fn () => $pending->fresh()->status->value));
         $accepted = $this->sale();

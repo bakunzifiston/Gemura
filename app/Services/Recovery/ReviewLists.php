@@ -145,7 +145,7 @@ class ReviewLists
     {
         $this->headers['d8_duplicate_sales'] = ['group', 'classification', 'your_role', 'other_party', 'sale_date', 'litres', 'value_each_rwf', 'sale_ids', 'statuses', 'payment_statuses', 'seconds_between_entries', 'question'];
 
-        $review = MilkSale::REVIEW_SQL;
+        $review = MilkSale::reviewSql();
         $groups = DB::select("with ms as (select milk_sales.*, ({$review}) as flag from milk_sales where milk_sales.status <> 'deleted')
             select md5(supplier_account_id::text || customer_account_id::text || sale_at::text || quantity::text) g, supplier_account_id, customer_account_id, sale_at, quantity, min(round(quantity * unit_price, 2)) each_value,
               case when bool_or(flag = 'duplicate_probable') then 'probable' else 'possible' end cls, string_agg(id::text, ' ' order by created_at) ids, string_agg(status::text, ' ' order by created_at) statuses, string_agg(payment_status, ' ' order by created_at) pays,

@@ -52,7 +52,7 @@ class RecoveryReadiness
         $add('Memberships without a role', $roleless === [] ? 'pass' : 'warn', count($roleless).' membership(s) give no access; the account owner completes them from the members page.');
 
         $ownerless = $this->accountsWithoutManager();
-        $add('Accounts with active members but no admin/manager', $ownerless === [] ? 'pass' : 'warn', count($ownerless).' account(s). Business decision: farm-owner role.');
+        $add('Accounts with active members but no admin/manager', $ownerless === [] ? 'pass' : 'warn', count($ownerless).' account(s) (nearly all single-member personal accounts; the MCCs among them are listed in Platform > Data health). Business decision: farm-owner role, and who manages an onboarded MCC.');
 
         return $out;
     }

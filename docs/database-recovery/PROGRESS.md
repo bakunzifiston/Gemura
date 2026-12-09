@@ -1,5 +1,28 @@
 # Progress
 
+## Round 7 - MCC management and data health (9 December 2026)
+Rules kept: production untouched, no historical business data changed, no migration, nobody promoted, no payroll payment enabled, not declared production-ready.
+- **D11 implemented**: an eligible member of an MCC can request the `manager` role (`config/role_requests.php`: requestable `manager`, rules `collection_centre_only` and `only_when_no_manager`). Checked when asked **and again when answered**. A platform administrator (`platform.users.manage`) must approve; declining needs a reason; **a platform user cannot answer for an account they belong to or their own request** (refusal is audited as `role_request.self_decision_refused`); approval is upgrade-only (never removes access); approving a requester who does not match the manager named on the approved onboarding record (phone), or where there is none, needs a written reason. The queue shows that match as evidence only. Every step is audited (`role_request.created/approved/declined`, `role_assigned` with `via: role_request`, and the approval records the account, the requester and the onboarding match). **Nobody is promoted automatically; the 37 existing supplier members keep their role until they ask and an administrator answers.** `farm_owner` stays a separate request. 7 new tests (`ManagerRoleRequestTest`).
+- **Data health** now separates: individual accounts (1,178 - one person running their own account; counted, not listed), MCCs without an admin/manager (37, with open-request counts), several members without a manager (0), accounts with data but no member (8), memberships without a role (40), users without an account (52), payroll-blocked accounts (41), shared phones (72).
+- **Payroll**: options A-D compared with figures (security, accounting, operations) in `phase4/PAYROLL_OPTIONS_COMPARISON.md`. Key fact: only 3 of the 41 payroll accounts have two people, so any two-person rule blocks the rest. Nothing enabled.
+- **ENH-2**: final technical and business recommendation added to `phase4/ENH2_TECHNICAL_REVIEW.md` (section 9). Not implemented.
+
+---
+
+## Round 6 - pre-production cleanup while waiting for the fresh backup (9 December 2026)
+Rules kept: production untouched, nothing imported/restored/deleted, no role or owner assigned, no historical record changed, no migration, no payroll enabled, no deployment. Only code, tests and documents changed; the development database was only read (the importer dry run rolled back).
+Done:
+- **Visibility defect fixed**: 18 MCCs approved through onboarding were missing from the MCC directory and from the dashboard MCC count (their only member is typed `supplier`). An approved onboarding record now counts as MCC evidence (`Account::scopeCollectionCentres`, `PlatformKpiService`). Directory: 79 -> 97 active MCCs.
+- **Platform > Data health** (read-only, `platform.accounts.view`, audited): MCCs without an admin/manager (37), personal accounts without one (1,178), users without an account (52), memberships without a role (40), accounts that cannot pay payroll (41), shared phone numbers (72). Nothing is assigned from it; it points to the existing role-request workflow.
+- **Inactive MCCs** directory repaired (a deactivated account loses its active members, so the old rule found none): 5 accounts, all empty shells, now listed with the reason in the code.
+- **Demo isolation**: `gemura:demo:list` (read-only) lists the 11 demo/test accounts and 4 users to exclude from production with a CSV; demo/test accounts are marked "Demo or test" in the platform directories. The demo seeder already refuses to run outside `local`.
+- **Recovery tooling re-verified**: `gemura:recovery:import --verify` (79 tables, 0 missing, all sums equal) and `--dry-run` (76,019 source rows, 0 inserted, 76,019 already present, rolled back): repeatable, no duplicates.
+- **Security scan**: of 484 routes only the 7 public sign-in/reset/locale routes lack `auth`/`can`; sign-in, forgot and reset are throttled and guest-only.
+- **Tests: 773 passing** (was 764 at the start of the day).
+Investigated, no safe code change possible without you (see `PRE_PRODUCTION_CHECKLIST.md`): timezone (needs the original server timezone), payroll (needs option A-D), ENH-2 (needs approval), the 232 1901-dated sales (tooling and review lists are ready; needs real dates), shared phones and national IDs (review lists ready; no merge without approval), first platform administrator (command ready; needs the person).
+
+---
+
 ## Round 5 - approved safe code changes (8 December 2026)
 Done: D1 farm-owner role and request workflow (assigned to nobody); D2 payroll separation-of-duties **prepared, disabled**, rules in `phase4/PAYROLL_APPROVAL_PROPOSAL.md`; per-account review lists for D3, D4, D5, D8, D9 (`gemura:recovery:review-lists`, read-only); D7 sign-in fix retained; ENH-2 technical review (not approved); timezone inspection (nothing changed). **718 tests passing.** No data corrected, no migration, production untouched. Report: `TECHNICAL_CHANGES_REPORT.md`.
 Waiting for you: payroll approval option (A-D) because **no account can currently pay payroll**; ENH-2 decision; original server timezone; the real platform administrator; filled-in review lists before any correction batch.

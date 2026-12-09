@@ -2,6 +2,7 @@
 
 namespace App\Crud;
 
+use App\Support\AccountProfile;
 use BackedEnum;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
@@ -94,7 +95,10 @@ class Presenter
             'date' => $value->format('Y-m-d'),
             'datetime' => $value->format('Y-m-d H:i'),
             'decimal' => is_numeric($value) ? number_format((float) $value, (int) $field->config['scale'], '.', '') : (string) $value,
-            'computed' => is_numeric($value) ? number_format((float) $value, 2, '.', '') : (trans()->has("choices.{$field->key}.{$value}") ? __("choices.{$field->key}.{$value}") : (string) $value),
+            // What a collection centre buys from its suppliers is its COLLECTION, so the sales list says so in the direction column.
+            'computed' => $field->key === 'sale_direction' && $value === 'bought' && auth()->user() && app(AccountProfile::class)->isCollectionCentre(auth()->user())
+                ? __('dairy.sale.tab_collection')
+                : (is_numeric($value) ? number_format((float) $value, 2, '.', '') : (trans()->has("choices.{$field->key}.{$value}") ? __("choices.{$field->key}.{$value}") : (string) $value)),
             default => Str::limit((string) $value, 120),
         };
     }

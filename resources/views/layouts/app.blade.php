@@ -104,6 +104,7 @@
                         </button>
                         <div x-show="menu" x-cloak x-transition class="menu" role="menu">
                             <div class="border-b border-slate-100 px-4 py-3"><p class="truncate text-sm font-semibold text-slate-900">{{ $user->first_name }} {{ $user->last_name }}</p><p class="truncate text-xs text-slate-500">{{ $user->email ?? $user->phone }}</p></div>
+                            <a href="{{ route('profile.edit') }}" class="menu-item" role="menuitem"><x-ui.icon name="users" class="size-4 text-slate-400" />{{ __('profile.menu') }}</a>
                             <a href="{{ route('account.select') }}" class="menu-item" role="menuitem"><x-ui.icon name="building" class="size-4 text-slate-400" />{{ __('crud.choose_account') }}</a>
                             @if (app(\App\Services\Admin\RoleRequestService::class)->canRequest($user))<a href="{{ route('account.role-request') }}" class="menu-item" role="menuitem"><x-ui.icon name="users" class="size-4 text-slate-400" />{{ __('admin.role_request.menu') }}</a>@endif
                             <a href="{{ route('rewards.index') }}" class="menu-item" role="menuitem"><x-ui.icon name="star" class="size-4 text-slate-400" />{{ __('nav.rewards') }}</a>

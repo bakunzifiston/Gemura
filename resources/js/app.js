@@ -119,4 +119,30 @@ Alpine.data('saleTotals', () => ({
     },
 }));
 
+Alpine.data('locationCascade', (url, initial) => ({
+    levels: ['provinceId', 'districtId', 'sectorId', 'cellId', 'villageId'],
+    options: { provinceId: [], districtId: [], sectorId: [], cellId: [], villageId: [] },
+    selected: { provinceId: '', districtId: '', sectorId: '', cellId: '', villageId: '', ...initial },
+    async init() {
+        await this.load(0, null);
+        for (let i = 1; i < this.levels.length; i++) {
+            const parent = this.selected[this.levels[i - 1]];
+            if (!parent) break;
+            await this.load(i, parent);
+        }
+    },
+    async load(index, parent) {
+        const response = await fetch(url + (parent ? '?parent=' + encodeURIComponent(parent) : ''), { headers: { Accept: 'application/json' } });
+        this.options[this.levels[index]] = response.ok ? await response.json() : [];
+    },
+    async changed(index) {
+        for (let j = index + 1; j < this.levels.length; j++) {
+            this.selected[this.levels[j]] = '';
+            this.options[this.levels[j]] = [];
+        }
+        const value = this.selected[this.levels[index]];
+        if (value && index < this.levels.length - 1) await this.load(index + 1, value);
+    },
+}));
+
 Alpine.start();

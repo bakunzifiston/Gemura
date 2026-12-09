@@ -32,6 +32,22 @@ class BootstrapPlatformAdminTest extends TestCase
             ->expectsQuestion('Confirm password', self::PASSWORD);
     }
 
+    public function test_the_administrator_details_can_come_from_the_environment_but_never_the_password(): void
+    {
+        config(['platform_admin' => ['first_name' => 'Env', 'last_name' => 'Admin', 'email' => 'env.admin@example.test', 'phone' => '0788123456']]);
+
+        $this->artisan('gemura:platform:bootstrap-admin', ['--force' => true])
+            ->expectsQuestion('Password (not echoed)', self::PASSWORD)
+            ->expectsQuestion('Confirm password', self::PASSWORD)
+            ->assertSuccessful();
+
+        $user = User::query()->where('email', 'env.admin@example.test')->sole();
+        $this->assertSame('Env Admin', $user->name);
+        $this->assertSame('0788123456', $user->phone);
+        $this->assertStringStartsWith('$2y$', $user->password_hash);
+        $this->assertSame(1, AuditLog::query()->where('action', 'platform_bootstrapped')->count());
+    }
+
     public function test_creates_admin_account_role_and_first_administrator_with_platform_permissions_only(): void
     {
         $this->bootstrap()->assertSuccessful();

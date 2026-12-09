@@ -13,7 +13,7 @@
                 <tbody>
                     @foreach ($requests as $r)
                         <tr>
-                            <td>{{ $r->account_name }}</td><td>{{ $r->user_name }}</td><td>{{ $r->role_before }} → <strong>{{ $r->role }}</strong></td>
+                            <td>{{ $r->account_name }}</td><td>{{ $r->user_name }}@if ($r->onboarding_match)<span class="mt-1 block"><x-ui.badge :tone="$r->onboarding_match === 'match' ? 'success' : 'warning'">{{ __('admin.role_request.match_'.$r->onboarding_match) }}</x-ui.badge></span>@endif</td><td>{{ $r->role_before }} → <strong>{{ $r->role }}</strong></td>
                             <td><span class="block max-w-56 truncate" title="{{ $r->note }}">{{ $r->note }}</span></td><td class="whitespace-nowrap">{{ \Illuminate\Support\Carbon::parse($r->requested_at)->format('Y-m-d') }}</td>
                             <td class="table-sticky-end">
                                 <form method="POST" action="{{ route('platform.role-requests.decide', $r->id) }}" class="flex items-center justify-end gap-2">@csrf

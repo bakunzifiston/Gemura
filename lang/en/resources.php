@@ -290,6 +290,7 @@ return [
         'not_credited' => 'No milk has been credited to this supplier for that delivery.',
         'exceeds_credited' => 'The quantity exceeds the milk credited and not yet sold.',
         'transition_not_allowed' => 'This status change is not allowed.',
+        'role_missing' => 'The manager role is missing; nothing was created.',
         'reason_required' => 'A reason is required.',
         'customer_only' => 'Only the customer account can do this.',
         'sale_not_accepted' => 'Payments can only be recorded on accepted sales.',

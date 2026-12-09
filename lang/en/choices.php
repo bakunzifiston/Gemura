@@ -66,6 +66,7 @@ return [
         'duplicate_probable' => 'Probable duplicate',
         'duplicate_possible' => 'Possible duplicate',
         'placeholder_party' => 'Placeholder account',
+        'legacy_walk_in' => 'Legacy',
         'no_relationship' => 'No relationship',
     ],
     'credit_state' => [

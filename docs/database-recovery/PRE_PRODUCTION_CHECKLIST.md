@@ -1,6 +1,21 @@
 # Pre-production checklist
 
-Status on 8 December 2026. **Do not run the production import until every item under "Prerequisites" and "Decisions" is ticked.**
+Status on 9 December 2026 (round 6 notes below). **Do not run the production import until every item under "Prerequisites" and "Decisions" is ticked.**
+
+## Round 7 (9 December 2026): gate ledger update
+| Item | Status |
+|---|---|
+| D11 manager role request | **Implemented and tested** (approval by a platform administrator only; no self-approval; account-scoped; audited; nobody promoted). First real use needs the fresh data |
+| Data Health separates individual accounts from missing owners | **Done** |
+| D2 payroll | Options A-D compared (`phase4/PAYROLL_OPTIONS_COMPARISON.md`). **Waiting for your choice.** Payments remain disabled |
+| ENH-2 | Final recommendation written (`phase4/ENH2_TECHNICAL_REVIEW.md` section 9). **Waiting for your approval.** Not implemented |
+| Production readiness | **Not declared.** Blockers unchanged: real platform administrator, demo records, timezone, payroll option, ENH-2, rehearsal on the fresh backup, business decisions |
+
+## Round 6 (9 December 2026): what changed, what did not
+- **Fixed:** 18 approved-onboarding MCCs were invisible in the MCC directory/KPI; inactive-MCC directory was empty; demo/test records are now marked and listed (`gemura:demo:list`); Platform > Data health shows missing owners, roles and links. **773 tests passing.**
+- **Accounts without an admin/manager (1,215):** every one is a single-member account (1,178 personal, 37 MCCs). Personal accounts are normal; the **37 MCCs** have a `supplier`-role person as their only member, so nobody can manage the MCC. The existing role-request workflow only offers `farm_owner`. **New decision D11:** make `manager` requestable for an MCC member (answered by a platform administrator), or have a platform administrator assign the manager from the onboarding record. Recommended: requestable `manager`, upgrade-only, answered by a platform administrator; never automatic.
+- **Still blocking (unchanged):** real platform administrator (needs a person), demo records present in this database (expected here; must be absent in production), timezone decision, payroll approval option, ENH-2 approval, rehearsal on the fresh backup.
+- **Needs the fresh backup:** re-run `--verify`, the review lists, `gemura:demo:list`, Data health and the preflight on the new data; anything created after 23 May 2026 is not in the current backup.
 
 ## New blocker found in round 5
 **Payroll cannot be paid**: after the role clean-up none of the 41 accounts that ran payroll has a person holding `payroll.approve` (see `phase4/PAYROLL_APPROVAL_PROPOSAL.md`). Needs decision D2 before real payroll.

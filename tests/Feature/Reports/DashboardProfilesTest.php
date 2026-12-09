@@ -17,7 +17,7 @@ class DashboardProfilesTest extends TestCase
     use BuildsFarmData;
     use RefreshDatabase;
 
-    private const DASHBOARD_MCC_CODES = ['mcc_view_operations', 'view_suppliers', 'view_sales', 'farms.view', 'animals.view', 'poultry.view', 'pigs.view', 'milk_production.view'];
+    private const DASHBOARD_MCC_CODES = ['mcc_view_operations', 'view_suppliers', 'view_sales', 'create_sales', 'farms.view', 'animals.view', 'poultry.view', 'pigs.view', 'milk_production.view'];
 
     private function buyer(string $name = 'Buyer MCC'): array
     {
@@ -91,5 +91,47 @@ class DashboardProfilesTest extends TestCase
         $this->seedLivestock($farm);
 
         $this->inAccount($user, $farm)->get('/dashboard')->assertOk()->assertSee(__('nav.groups.farm'))->assertSee(__('nav.milk_production'));
+    }
+
+    public function test_the_collection_page_of_a_collection_centre_offers_add_collection(): void
+    {
+        [$mcc, $user] = $this->buyer('Collecting MCC');
+        $collection = route('milk-sales.index', ['direction' => 'bought']);
+        $newCollection = route('milk-sales.new', ['direction' => 'bought']);
+
+        // sidebar entry + tab + heading + button on the collection tab
+        $this->inAccount($user, $mcc)->get($collection)->assertOk()
+            ->assertSee(__('nav.milk_collection'))->assertSee($collection, false)->assertSee(__('dairy.sale.tab_collection'))->assertDontSee(__('dairy.sale.tab_bought'))
+            ->assertSee(__('dairy.sale_new.collection_list_title'))->assertSee(__('dairy.sale_new.collection_button'))->assertSee($newCollection, false)->assertDontSee(__('dairy.sale_new.button'));
+
+        // the plain sales page keeps its own button (and the form opens on the selling side)
+        $this->inAccount($user, $mcc)->get('/milk-sales')->assertOk()->assertSee(__('dairy.sale_new.button'))->assertSee(route('milk-sales.new', ['direction' => 'sold']), false)->assertDontSee(__('dairy.sale_new.collection_button'));
+
+        // the form opens as "Add a milk collection" with the supplier side preselected
+        $this->inAccount($user, $mcc)->get($newCollection)->assertOk()->assertSee(__('dairy.sale_new.collection_title'))->assertSee(__('dairy.sale_new.other_bought'));
+    }
+
+    public function test_only_the_collection_entry_is_highlighted_on_the_collection_tab(): void
+    {
+        [$mcc, $user] = $this->buyer('Highlight MCC');
+        $url = route('milk-sales.index', ['direction' => 'bought']);
+        $active = function (string $page): array {
+            preg_match_all('#<a href="([^"]+)"[^>]*\\s+class="nav-item group (nav-item-active)?"#s', $page, $m, PREG_SET_ORDER);
+
+            return array_values(array_filter(array_map(fn ($x) => ($x[2] ?? '') === 'nav-item-active' ? $x[1] : null, $m), fn ($u) => $u && str_contains($u, '/milk-sales')));
+        };
+
+        $this->assertSame([$url], $active($this->inAccount($user, $mcc)->get($url)->getContent()));
+        $this->assertSame([route('milk-sales.index')], $active($this->inAccount($user, $mcc)->get('/milk-sales')->getContent()));
+    }
+
+    public function test_a_farmer_keeps_bought_and_gets_no_collection_entry(): void
+    {
+        [$farm, $user] = $this->dairyParty('Pascal Farm', ['view_sales', 'create_sales', 'farms.view']);
+        [$mcc] = $this->dairyParty('Their MCC', ['view_sales']);
+        $this->relate($farm, $mcc);
+        $this->saleBetween($mcc, $farm, $user, ['status' => 'accepted']);
+
+        $this->inAccount($user, $farm)->get('/milk-sales')->assertOk()->assertSee(__('dairy.sale.tab_bought'))->assertSee(__('dairy.sale_new.button'))->assertDontSee(__('dairy.sale_new.collection_button'));
     }
 }

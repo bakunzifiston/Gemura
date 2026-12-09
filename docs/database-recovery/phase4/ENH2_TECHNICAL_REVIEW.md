@@ -55,3 +55,13 @@ With the column: statements and downloads disclose provisional figures (verified
 - [ ] Keep the column and add the CHECK constraint (recommended) / [ ] remove it.
 - [ ] Decide whether the 57 loosely confirmed rows get their own value (needs the constraint to list it).
 - [ ] Approve in `docs/database/SCHEMA_ENHANCEMENT_PLAN.md` (row 14) - **not done**.
+
+---
+
+## 9. Final recommendation (9 December 2026) - NOT implemented, NOT approved
+**Technical.** Keep `accounting_transactions.ownership_basis` (nullable, additive) and add the CHECK constraint in section 2. Reasons, from the code and data above: (a) five readers already depend on it (trial balance, income statement and balance sheet notes, exports, review lists D3/D9, readiness check); (b) it is the only way to tell the 781 inferred owners (527 strong, 254 weak) from the 9,381 confirmed ones, and to carry that label onto reversals; (c) it costs 2.8 ms on the largest ledger and needs no backfill after the import because the importer sets it; (d) removing it would silently drop the "provisional figures" disclosure from every financial statement and requires reverting at least eight files together (section 7). The alternative (compute on demand) is slower, cannot label reversals and gives no durable audit evidence.
+**Value set.** Approve the six existing values. Add a seventh, `sale_record_loose`, for the 57 loosely confirmed rows **only if** the business wants them separated; otherwise leave them as `sale_record` and keep the disclosure in the audit text. The CHECK constraint must then list seven values.
+**Business.** Without the column an accountant cannot tell which owner assignments are evidence-based. With it, statements for 68 accounts carry an explicit "provisional" note, so a reader is never misled and an owner can confirm or dispute the 254 weak rows. **No financial value changes** either way.
+**Order of work if you approve:** 1. approve row 14 of `docs/database/SCHEMA_ENHANCEMENT_PLAN.md`; 2. run the migration for the CHECK constraint on a copy of the fresh backup and confirm 0 violating rows; 3. run `gemura:recovery:import --ownership --dry-run` on the fresh backup and compare the by-basis counts with section 2; 4. apply to production in the same maintenance window as the import; 5. rollback is `migrate:rollback --step=1` (labels can be re-derived from the backup, except on reversals made after the import).
+**Open questions for you:** keep the column (recommended) or remove it; whether to add `sale_record_loose`; who reviews the 254 weak rows (the account owners, using the D9 lists).
+**Status: waiting for your decision. Nothing was changed.**

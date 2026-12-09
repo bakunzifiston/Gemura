@@ -25,7 +25,7 @@ class HistoricalRecordsTest extends TestCase
 
     private function flag(MilkSale $sale): ?string
     {
-        return $this->unscoped(fn () => MilkSale::query()->whereKey($sale->id)->selectRaw(MilkSale::REVIEW_SQL.' as review')->value('review'));
+        return $this->unscoped(fn () => MilkSale::query()->whereKey($sale->id)->selectRaw(MilkSale::reviewSql().' as review')->value('review'));
     }
 
     private function mark(MilkSale $sale, array $attributes): void

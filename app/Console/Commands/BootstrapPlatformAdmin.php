@@ -11,10 +11,10 @@ use RuntimeException;
 class BootstrapPlatformAdmin extends Command
 {
     protected $signature = 'gemura:platform:bootstrap-admin
-                            {--first-name= : First name}
-                            {--last-name= : Last name}
-                            {--email= : E-mail address (required; used for password reset)}
-                            {--phone= : Phone number (optional)}
+                            {--first-name= : First name (default: PLATFORM_ADMIN_FIRST_NAME in .env)}
+                            {--last-name= : Last name (default: PLATFORM_ADMIN_LAST_NAME)}
+                            {--email= : E-mail address, required, used for password reset (default: PLATFORM_ADMIN_EMAIL)}
+                            {--phone= : Phone number, optional (default: PLATFORM_ADMIN_PHONE)}
                             {--password-env= : Name of an environment variable holding the password (otherwise you are prompted)}
                             {--force : Do not ask for confirmation}';
 
@@ -29,11 +29,13 @@ class BootstrapPlatformAdmin extends Command
         }
 
         $profile = [
-            'first_name' => $this->option('first-name') ?: $this->ask('First name'),
-            'last_name' => $this->option('last-name') ?: $this->ask('Last name'),
-            'email' => $this->option('email') ?: $this->ask('E-mail address'),
-            'phone' => $this->option('phone') ?: $this->ask('Phone number (optional)'),
+            'first_name' => $this->option('first-name') ?: config('platform_admin.first_name') ?: $this->ask('First name'),
+            'last_name' => $this->option('last-name') ?: config('platform_admin.last_name') ?: $this->ask('Last name'),
+            'email' => $this->option('email') ?: config('platform_admin.email') ?: $this->ask('E-mail address'),
+            'phone' => $this->option('phone') ?: config('platform_admin.phone') ?: $this->ask('Phone number (optional)'),
         ];
+
+        $this->line('Administrator to create: '.trim($profile['first_name'].' '.$profile['last_name']).' <'.$profile['email'].'>'.($profile['phone'] ? ', '.$profile['phone'] : '').' (details from the options or PLATFORM_ADMIN_* in .env; the password is never read from .env).');
 
         $envName = $this->option('password-env');
         $password = $envName ? (string) getenv($envName) : (string) $this->secret('Password (not echoed)');

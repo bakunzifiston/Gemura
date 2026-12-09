@@ -21,6 +21,17 @@ No route can create one. From the console (once):
 php artisan gemura:platform:bootstrap-admin --help   # then run with the options it lists
 ```
 
+The administrator's name, e-mail and phone can be set in the server's `.env` instead of on the command line (a command option wins over `.env`):
+
+```
+PLATFORM_ADMIN_FIRST_NAME=
+PLATFORM_ADMIN_LAST_NAME=
+PLATFORM_ADMIN_EMAIL=
+PLATFORM_ADMIN_PHONE=
+```
+
+Then run `php artisan gemura:platform:bootstrap-admin` and type the password at the hidden prompt. **The password is never read from `.env`** and is stored only as a hash. After the account exists, remove the four `PLATFORM_ADMIN_*` lines from `.env` (the command refuses to run a second time anyway), and have the administrator change the password at `/account/profile` after the first sign-in.
+
 It creates the dedicated `admin` account and its first administrator; the command refuses to run again. Existing production-style installations: run `php artisan gemura:memberships:backfill` (dry run by default; add the flag it documents to apply) to create missing `account_memberships` rows.
 
 ## Configuration notes

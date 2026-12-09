@@ -4,6 +4,7 @@ namespace App\Services\Admin;
 
 use App\Authorization\ActiveAccountContext;
 use App\Authorization\PermissionService;
+use App\Models\Account;
 use App\Models\PlatformRole;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
@@ -52,9 +53,26 @@ class RoleRequestService
         }
 
         return PlatformRole::query()->whereIn('slug', $this->requestableSlugs())->where('is_active', true)->where('is_assignable', true)->where('is_system', false)->orderBy('name')->get()
-            ->filter(fn (PlatformRole $role) => $role->slug !== $assignment->role_slug && ! $this->isOpen($assignment->id, $role->slug)
+            ->filter(fn (PlatformRole $role) => $role->slug !== $assignment->role_slug && $this->ruleAllows($role->slug, $accountId) && ! $this->isOpen($assignment->id, $role->slug)
                 && array_diff($this->permissions->accountPermissionsOfRole($assignment->platform_role_id), $this->permissions->accountPermissionsOfRole($role->getKey())) === [])
             ->values()->all();
+    }
+
+    /** Account-level conditions of a requestable role (config/role_requests.php `rules`). */
+    public function ruleAllows(string $slug, string $accountId): bool
+    {
+        $rules = config('role_requests.rules.'.$slug, []);
+
+        if (! empty($rules['collection_centre_only']) && ! Account::query()->whereKey($accountId)->collectionCentres()->exists()) {
+            return false;
+        }
+
+        if (! empty($rules['only_when_no_manager']) && DB::table('user_accounts as ua')->join('platform_roles as r', 'r.id', '=', 'ua.platform_role_id')
+            ->where('ua.account_id', $accountId)->where('ua.status', 'active')->whereIn('r.slug', ['admin', 'manager', 'system_admin'])->exists()) {
+            return false;
+        }
+
+        return true;
     }
 
     public function canRequest(User $user): bool
@@ -100,14 +118,35 @@ class RoleRequestService
      */
     public function open(): array
     {
-        $rows = DB::select("select l.id, l.entity_id as user_account_id, l.changes->>'account_id' as account_id, a.name as account_name, u.name as user_name,
+        $rows = DB::select("select l.id, l.entity_id as user_account_id, l.changes->>'account_id' as account_id, l.changes->>'user_id' as user_id, a.name as account_name, u.name as user_name, u.phone as user_phone,
                 l.changes->>'role' as role, l.changes->>'role_before' as role_before, l.changes->>'note' as note, l.created_at as requested_at
             from audit_logs l join accounts a on a.id = (l.changes->>'account_id')::uuid join users u on u.id = (l.changes->>'user_id')::uuid
             where l.action = 'role_request.created'
               and not exists (select 1 from audit_logs d where d.action in ('role_request.approved', 'role_request.declined') and d.changes->>'request_id' = l.id::text)
             order by l.created_at");
 
+        foreach ($rows as $row) {
+            $row->onboarding_match = $row->role === 'manager' ? $this->onboardingMatch($row->account_id, $row->user_phone) : null;
+        }
+
         return array_values($rows);
+    }
+
+    /**
+     * Evidence for the platform administrator, never a decision: does the requester's phone match the manager named on the account's
+     * approved onboarding record? 'match', 'mismatch', or 'none' when the account has no approved onboarding record.
+     */
+    private function onboardingMatch(string $accountId, ?string $phone): string
+    {
+        $recorded = DB::table('mcc_onboarding_submissions')->where('linked_account_id', $accountId)->where('review_status', 'approved')->latest('created_at')->value('manager_phone');
+
+        if ($recorded === null) {
+            return 'none';
+        }
+
+        $tail = fn (?string $n) => substr(preg_replace('/\D/', '', (string) $n), -9);
+
+        return $phone !== null && $tail($phone) !== '' && $tail($phone) === $tail($recorded) ? 'match' : 'mismatch';
     }
 
     /** Requests of this user that are still open or were answered, newest first. */
@@ -141,6 +180,16 @@ class RoleRequestService
             throw ValidationException::withMessages(['reason' => __('admin.role_request.reason_required')]);
         }
 
+        if ($request->user_id === (string) $admin->getKey() || DB::table('user_accounts')->where('user_id', $admin->getKey())->where('account_id', $request->account_id)->where('status', 'active')->exists()) {
+            $this->audit->record('role_request.self_decision_refused', 'user_account', $request->user_account_id, $admin, ['request_id' => $request->id]);
+
+            throw ValidationException::withMessages(['request' => __('admin.role_request.self_decision')]);
+        }
+
+        if ($approve && $request->onboarding_match !== null && $request->onboarding_match !== 'match' && mb_strlen(trim((string) $reason)) < 3) {
+            throw ValidationException::withMessages(['reason' => __('admin.role_request.reason_required_unverified')]);
+        }
+
         DB::transaction(function () use ($admin, $request, $approve, $reason) {
             $assignment = DB::table('user_accounts')->where('id', $request->user_account_id)->lockForUpdate()->first();
             $role = PlatformRole::query()->where('slug', $request->role)->first();
@@ -148,6 +197,10 @@ class RoleRequestService
             if ($approve) {
                 if ($assignment === null || $assignment->status !== 'active' || $role === null || ! in_array($role->slug, $this->requestableSlugs(), true) || ! $role->is_active || ! $role->is_assignable || $role->is_system) {
                     throw ValidationException::withMessages(['request' => __('admin.role_request.gone')]);
+                }
+
+                if (! $this->ruleAllows($role->slug, (string) $assignment->account_id)) {
+                    throw ValidationException::withMessages(['request' => __('admin.role_request.not_eligible')]);
                 }
 
                 if (array_diff($this->permissions->accountPermissionsOfRole($assignment->platform_role_id), $this->permissions->accountPermissionsOfRole($role->getKey())) !== []) {
@@ -159,7 +212,7 @@ class RoleRequestService
                 $this->audit->record('role_assigned', 'user_account', $assignment->id, $admin, ['account_id' => $assignment->account_id, 'target_user_id' => $assignment->user_id, 'role_before' => $before, 'role_after' => $role->slug, 'via' => 'role_request']);
             }
 
-            $this->audit->record($approve ? 'role_request.approved' : 'role_request.declined', 'user_account', $request->user_account_id, $admin, ['request_id' => $request->id, 'role' => $request->role, 'reason' => $reason === null ? null : mb_substr(trim($reason), 0, 300)]);
+            $this->audit->record($approve ? 'role_request.approved' : 'role_request.declined', 'user_account', $request->user_account_id, $admin, ['request_id' => $request->id, 'role' => $request->role, 'account_id' => $request->account_id, 'requester_id' => $request->user_id, 'onboarding_match' => $request->onboarding_match, 'reason' => $reason === null ? null : mb_substr(trim($reason), 0, 300)]);
         });
 
         $this->permissions->forget();

@@ -23,7 +23,7 @@ class PermissionCatalogSeederTest extends TestCase
         $expected = [...$catalog->accountCodes(), ...$catalog->platformCodes()];
 
         $this->assertEqualsCanonicalizing($expected, PlatformPermission::query()->pluck('code')->all());
-        $this->assertCount(73, $expected);
+        $this->assertCount(74, $expected);
         $this->assertSame(0, DB::table('platform_role_permissions')->count(), 'no role receives any permission until the matrix is approved');
     }
 

@@ -92,7 +92,7 @@ abstract class Resource
     /**
      * Link to a custom creation page used instead of the generic form (e.g. the journal form).
      *
-     * @return array{route: string, ability: string}|null
+     * @return array{route: string, ability: string, params?: array<string, string>}|null
      */
     public function createLink(): ?array
     {
@@ -131,6 +131,29 @@ abstract class Resource
     public function indexLinks(): array
     {
         return [];
+    }
+
+    /**
+     * Extra delete-style actions of one row, for resources that are never hard-deleted (a record is "marked deleted" through a status
+     * change instead). Each entry posts `fields` to `action` after a confirmation.
+     *
+     * @return list<array{action: string, fields: array<string, string>, body: string}>
+     */
+    public function rowDeleteActions(Model $row): array
+    {
+        return [];
+    }
+
+    /** Why a row cannot be deleted, when the person would normally be allowed to try (shown as a greyed-out icon); null = say nothing. */
+    public function rowDeleteBlockedReason(Model $row): ?string
+    {
+        return null;
+    }
+
+    /** A different heading for the list page (null = the resource's usual title). */
+    public function listTitle(): ?string
+    {
+        return null;
     }
 
     /** Text of the "create" button on the list page. */

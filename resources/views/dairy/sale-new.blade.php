@@ -1,8 +1,9 @@
 @extends('layouts.app')
-@section('title', __('dairy.sale_new.title'))
+@php($collecting = $direction === 'bought' && auth()->user() && app(\App\Support\AccountProfile::class)->isCollectionCentre(auth()->user()))
+@section('title', __($collecting ? 'dairy.sale_new.collection_title' : 'dairy.sale_new.title'))
 @section('content')
     @php($listTitle = __('resources.milk-sales.title'))
-    <x-ui.page-header :title="__('dairy.sale_new.title')" :description="__('dairy.sale_new.hint')" :crumbs="[[$listTitle, route('milk-sales.index')], [__('dairy.sale_new.title'), null]]" />
+    <x-ui.page-header :title="__($collecting ? 'dairy.sale_new.collection_title' : 'dairy.sale_new.title')" :description="__($collecting ? 'dairy.sale_new.collection_hint' : 'dairy.sale_new.hint')" :crumbs="[[$listTitle, route('milk-sales.index', $collecting ? ['direction' => 'bought'] : [])], [__($collecting ? 'dairy.sale_new.collection_title' : 'dairy.sale_new.title'), null]]" />
 
     @if (! $hasAny)
         <div class="card"><x-ui.empty icon="users" :title="__('dairy.sale_new.no_partners')" :body="__('dairy.sale_new.no_partners_hint')"><a href="{{ route('supplier-relationships.index') }}" class="btn btn-primary mt-5">{{ __('resources.supplier-relationships.title') }}</a></x-ui.empty></div>

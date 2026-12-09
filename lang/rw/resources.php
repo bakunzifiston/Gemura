@@ -291,6 +291,7 @@ return [
         'not_credited' => 'Nta mata yashyizwe kuri uyu utanga kuri iyi yakirwa.',
         'exceeds_credited' => 'Ingano irenze amata yashyizwe kuri konti kandi atarangurishwa.',
         'transition_not_allowed' => 'Iri hinduka ry\'imimerere ntiryemewe.',
+        'role_missing' => 'Uruhare rw’umuyobozi ntirubaho; nta kintu cyakozwe.',
         'reason_required' => 'Impamvu irakenewe.',
         'customer_only' => 'Konti y\'ugura yonyine niyo ibishobora.',
         'sale_not_accepted' => 'Ubwishyu bwandikwa ku igurisha ryemejwe gusa.',

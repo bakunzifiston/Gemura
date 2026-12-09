@@ -1,8 +1,11 @@
 <?php
 
 return [
+    'directory_mccs' => 'MCCs',
+    'directory_inactive_mccs' => 'Inactive MCCs',
     'home' => 'Overview',
     'groups' => [
+        'directory' => 'Directory',
         'reference' => 'Reference data',
         'account' => 'Account',
         'community' => 'Community',
@@ -33,6 +36,7 @@ return [
     'milk_production' => 'Milk production',
     'supplier_relationships' => 'Suppliers & customers',
     'milk_sales' => 'Milk sales',
+    'milk_collection' => 'Milk collection',
     'rejection_reasons' => 'Rejection reasons',
     'gate_deliveries' => 'Gate deliveries',
     'manifests' => 'Manifests',
@@ -78,4 +82,5 @@ return [
     'dashboard' => 'Dashboard',
     'reports' => 'Reports',
     'platform_dashboard' => 'Platform overview',
+    'data_health' => 'Data health',
 ];

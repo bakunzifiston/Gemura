@@ -75,7 +75,9 @@ return [
             'items' => [
                 ['label' => 'nav.milk_production', 'route' => 'milk-production.index', 'match' => 'milk-production.', 'can' => ['viewAny', MilkProduction::class]],
                 ['label' => 'nav.supplier_relationships', 'route' => 'supplier-relationships.index', 'match' => 'supplier-relationships.', 'can' => ['viewAny', SupplierCustomer::class]],
-                ['label' => 'nav.milk_sales', 'route' => 'milk-sales.index', 'match' => 'milk-sales.', 'can' => ['viewAny', MilkSale::class]],
+                ['label' => 'nav.milk_sales', 'route' => 'milk-sales.index', 'match' => 'milk-sales.', 'can' => ['viewAny', MilkSale::class], 'unless_query' => ['direction', 'bought']],
+                // For a collection centre, what it buys from its suppliers is its COLLECTION: the "bought" tab of the sales page.
+                ['label' => 'nav.milk_collection', 'route' => 'milk-sales.index', 'params' => ['direction' => 'bought'], 'match' => 'milk-sales.', 'query' => ['direction', 'bought'], 'can' => ['viewAny', MilkSale::class], 'only' => 'collection_centre'],
             ],
         ],
         [
@@ -124,13 +126,10 @@ return [
             ],
         ],
         [
-            'label' => 'nav.groups.community',
+            'label' => 'nav.groups.directory',
             'items' => [
-                ['label' => 'nav.feed', 'route' => 'feed.index', 'match' => 'feed.'],
-                ['label' => 'nav.stories', 'route' => 'stories.index', 'match' => 'stories.'],
-                ['label' => 'nav.bookmarks', 'route' => 'bookmarks.index', 'match' => 'bookmarks.'],
-                ['label' => 'nav.notifications', 'route' => 'notifications.index', 'match' => 'notifications.'],
-                ['label' => 'nav.rewards', 'route' => 'rewards.index', 'match' => 'rewards.'],
+                ['label' => 'nav.directory_mccs', 'route' => 'platform.accounts.index', 'params' => ['directory' => 'mcc'], 'match' => 'platform.accounts.', 'query' => ['directory', 'mcc'], 'can' => 'platform.accounts.view'],
+                ['label' => 'nav.directory_inactive_mccs', 'route' => 'platform.accounts.index', 'params' => ['directory' => 'mcc_inactive'], 'match' => 'platform.accounts.', 'query' => ['directory', 'mcc_inactive'], 'can' => 'platform.accounts.view'],
             ],
         ],
         [
@@ -139,8 +138,9 @@ return [
                 ['label' => 'nav.platform_dashboard', 'route' => 'platform.dashboard', 'match' => 'platform.dashboard', 'can' => 'platform.accounts.view'],
                 ['label' => 'nav.platform_users', 'route' => 'platform.users.index', 'match' => 'platform.users.', 'can' => 'platform.users.view'],
                 ['label' => 'nav.role_requests', 'route' => 'platform.role-requests.index', 'match' => 'platform.role-requests.', 'can' => 'platform.users.manage'],
-                ['label' => 'nav.platform_accounts', 'route' => 'platform.accounts.index', 'match' => 'platform.accounts.', 'can' => 'platform.accounts.view'],
+                ['label' => 'nav.platform_accounts', 'route' => 'platform.accounts.index', 'match' => 'platform.accounts.', 'can' => 'platform.accounts.view', 'unless_param' => 'directory'],
                 ['label' => 'nav.supervisors', 'route' => 'platform.supervisors.index', 'match' => 'platform.supervisors.', 'can' => 'platform.accounts.view'],
+                ['label' => 'nav.data_health', 'route' => 'platform.data-health', 'can' => 'platform.accounts.view'],
                 ['label' => 'nav.onboarding', 'route' => 'platform.onboarding.index', 'match' => 'platform.onboarding.', 'can' => 'platform.onboarding.review'],
                 ['label' => 'nav.audit', 'route' => 'platform.audit.index', 'match' => 'platform.audit.', 'can' => 'platform.audit.view'],
                 ['label' => 'nav.moderation', 'route' => 'platform.community.index', 'match' => 'platform.community.', 'can' => 'platform.community.moderate'],
@@ -157,6 +157,16 @@ return [
                 ['label' => 'nav.platform_chart', 'route' => 'platform.chart-of-accounts.index', 'match' => 'platform.chart-of-accounts.', 'can' => 'platform.chart_of_accounts.manage'],
                 ['label' => 'nav.rejection_reasons', 'route' => 'platform.rejection-reasons.index', 'match' => 'platform.rejection-reasons.', 'can' => 'platform.reference_data.manage'],
                 ['label' => 'nav.breeds', 'route' => 'platform.breeds.index', 'match' => 'platform.breeds.', 'can' => 'platform.reference_data.manage'],
+            ],
+        ],
+        [
+            'label' => 'nav.groups.community',
+            'items' => [
+                ['label' => 'nav.feed', 'route' => 'feed.index', 'match' => 'feed.'],
+                ['label' => 'nav.stories', 'route' => 'stories.index', 'match' => 'stories.'],
+                ['label' => 'nav.bookmarks', 'route' => 'bookmarks.index', 'match' => 'bookmarks.'],
+                ['label' => 'nav.notifications', 'route' => 'notifications.index', 'match' => 'notifications.'],
+                ['label' => 'nav.rewards', 'route' => 'rewards.index', 'match' => 'rewards.'],
             ],
         ],
     ],
