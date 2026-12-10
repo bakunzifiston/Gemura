@@ -18,9 +18,22 @@ return [
     'borrower_types' => ['supplier', 'customer', 'other'],
 
     /*
-     * PREPARED, DISABLED. Separation of duties for payroll: when on, the person who generated a payroll run cannot pay its payslips
-     * (a second approver must). Off until the business approves the payroll approval hierarchy
-     * (docs/database-recovery/phase4/PAYROLL_APPROVAL_PROPOSAL.md).
+     * D2 payroll (decision of 10 December 2026, Option A). The application only RECORDS that a payslip was paid; it never moves money.
+     *
+     * payroll_payments_enabled is the server-level ceiling of the master payment switch. It defaults to OFF. Even when it is on, payments
+     * stay refused until a platform administrator also turns the audited switch on (Platform > Payroll payments). Nobody, including
+     * accountants and system administrators, can record a payment while either is off.
      */
-    'payroll_separation_of_duties' => (bool) env('PAYROLL_SEPARATION_OF_DUTIES', false),
+    'payroll_payments_enabled' => (bool) env('PAYROLL_PAYMENTS_ENABLED', false),
+
+    /*
+     * Separation of duties, decided per account: the person who generated a payroll run cannot record its payments.
+     *   off    never enforced
+     *   auto   enforced only in an account with at least `payroll_separation_min_approvers` active members who hold payroll.approve,
+     *          so an independent approver always exists (an account with one approver is never blocked, only listed on Data Health)
+     *   always enforced in every account
+     * true / false (the earlier flag) are read as always / off.
+     */
+    'payroll_separation_of_duties' => env('PAYROLL_SEPARATION_OF_DUTIES', 'auto'),
+    'payroll_separation_min_approvers' => 2,
 ];

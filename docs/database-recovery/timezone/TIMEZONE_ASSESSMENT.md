@@ -1,4 +1,8 @@
-# Timezone assessment (inspection only: nothing was changed)
+# Timezone assessment
+
+> **Update, 10 December 2026:** the owner decided **Africa/Kigali** as the single clock for the application and the database session. Done by configuration only (see the gate ledger, Round 8); sections 4 and 5 below describe the earlier UTC-storage plan and are superseded. The original server's timezone is still unverified.
+
+(Original assessment, inspection only:)
 
 Your preferred policy: **UTC in storage, Africa/Kigali on screen.** The original production timezone is **unverified**. No historical timestamp and no database setting was changed. This document says what the code does today and what would have to change.
 

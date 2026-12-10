@@ -2,6 +2,35 @@
 
 Status on 9 December 2026 (round 6 notes below). **Do not run the production import until every item under "Prerequisites" and "Decisions" is ticked.**
 
+## Round 8 (10 December 2026): D2 payroll decision recorded
+| Item | Status |
+|---|---|
+| **D2 payroll: decision** | **Approved by the owner: Option A, with Option B's separation of duties introduced gradually** (supersedes "waiting for your choice" in round 7). The application **only records** payments; it never moves money |
+| Approved scope | (1) `accountant` becomes a requestable, MCC-only role through the D11 workflow; a platform administrator approves every request; never automatic. (2) An MCC needs an appointed accountant before it can authorize payroll payments. (3) "The generator cannot pay" applies only to MCCs with enough members for independent authorization. (4) Record only, no money movement. (5) Payroll payments stay disabled until the workflow passes a rehearsal on copies of two real MCC accounts in development. (6) Existing payroll records and payment history are preserved; no unpaid payslip is marked paid |
+| Implementation | **Built in development only (10 December 2026, owner approved the design).** Nothing deployed, no real payment enabled, `gemura_dev` not modified (fingerprints before/after identical). See "Build and rehearsal" below |
+| Real payroll | **Disabled** (`PAYROLL_PAYMENTS_ENABLED=false`, platform switch never turned on). Nothing is deployed or enabled for real payroll operations without the owner's further written approval |
+| Production readiness | **Not declared** |
+
+### Round 8: build and rehearsal (D2, 10 December 2026)
+| Item | Status |
+|---|---|
+| Master payment switch | **Built.** Server ceiling `PAYROLL_PAYMENTS_ENABLED` (default false) **and** an audited platform switch (Platform > Payroll payments, new platform permission `platform.payroll.switch`, reason required, who/when recorded as `platform.payroll_payments_switch_changed`). Both must be on; refused for everyone, accountants and system administrators included. No migration (state = latest audit entry; no entry = off) |
+| Accountant requestable | **Built, but blocked on real data** (finding below). MCC only, platform administrator answers, a reason is always required, never automatic |
+| Separation of duties per MCC | **Built.** `PAYROLL_SEPARATION_OF_DUTIES=auto` (default): applies only in an account with 2+ active members holding `payroll.approve`; `always` and `off` remain; the old true/false flag reads as always/off |
+| "Record payment" wording | **Done** (EN, RW), with a note that no money moves; a notice replaces the button while the switch is off |
+| Data Health | **New card:** MCCs with payroll and exactly one approver (separation not enforced there) |
+| Rehearsal on scratch copies of two real MCCs | **35 of 35 checks passed** (GAHENGERI, 4 members; MCC GISHALI, 1 member). The scratch database was dropped afterwards |
+| **Finding: decided 10 December 2026** | On the real role definitions no existing member can request `accountant` (it would remove permissions they hold). **Owner chose Option 1: keep the existing appointment path.** Each MCC must provide a **separate person**, appointed by a platform administrator through Users > Manage > Add to account (reason required, audited). The "approving never removes access" safeguard is **not weakened**, supplier-to-accountant access replacement is **not allowed**, and the accountant role is **not widened**. The request route stays configured but is offered only to a member whose current role is fully covered by the accountant role (none exist in the recovered data) |
+| Real payroll | **Still disabled.** Needs your further written approval |
+
+### Round 8: timezone decided (10 December 2026)
+| Item | Status |
+|---|---|
+| Timezone | **Decided by the owner: Africa/Kigali.** `APP_TIMEZONE` defaults to `Africa/Kigali` (`config/app.php`) and the PostgreSQL session uses the same zone (`config/database.php`, `DB_TIMEZONE`), so the application and the database share **one clock**. This supersedes the earlier "UTC in storage, Kigali on screen" plan (`timezone/TIMEZONE_ASSESSMENT.md` sections 4-5); the in/out conversion work is **not needed** |
+| Historical data | **Not rewritten.** The backup shows the original system also used one clock. Whether that clock was UTC or Kigali is **still unverified**: if it was UTC, old timestamps would show 2 hours early. Please run `SHOW timezone;` on the original production server and tell me |
+| Production | Set `APP_TIMEZONE=Africa/Kigali` in the server `.env` (in `.env.example`); the database server may stay as is. The "same timezone" readiness check passes in development |
+| Tests | New `TimezoneTest`; full suite **812 passing** |
+
 ## Round 7 (9 December 2026): gate ledger update
 | Item | Status |
 |---|---|
@@ -59,7 +88,7 @@ Tests: **701 passing**. Go/no-go: still **NO-GO** until B2, B3, B4, B6 and the d
 3. **187 duplicate-looking sales and 14 same-account sales:** review and cancel, or confirm?
 4. **43 shared national IDs, 14 case-different e-mail pairs:** merge, correct or accept?
 5. **Farmer role:** should farmers manage their own farm, production and sales in the application? (They now hold the read-mostly `supplier` role.) If yes, a farm-owner role must be defined.
-6. **Who approves payroll** in each MCC, and whether the 54 `admin` owners should also be `accountant`s.
+6. **Who approves payroll** in each MCC, and whether the 54 `admin` owners should also be `accountant`s. *Decided 10 December 2026 (round 8): Option A; an accountant is appointed per MCC by a platform administrator on request. Built in development; appointment is by a platform administrator adding a separate person (owner decision, round 8).*
 7. **Test accounts:** keep flagged, or archive (set inactive) in production?
 8. **Approve ENH-2** (`accounting_transactions.ownership_basis`, nullable, additive).
 

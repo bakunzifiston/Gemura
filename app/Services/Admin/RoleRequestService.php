@@ -190,6 +190,10 @@ class RoleRequestService
             throw ValidationException::withMessages(['reason' => __('admin.role_request.reason_required_unverified')]);
         }
 
+        if ($approve && config('role_requests.rules.'.$request->role.'.reason_required_on_approval') && mb_strlen(trim((string) $reason)) < 3) {
+            throw ValidationException::withMessages(['reason' => __('admin.role_request.reason_required_approval')]);
+        }
+
         DB::transaction(function () use ($admin, $request, $approve, $reason) {
             $assignment = DB::table('user_accounts')->where('id', $request->user_account_id)->lockForUpdate()->first();
             $role = PlatformRole::query()->where('slug', $request->role)->first();

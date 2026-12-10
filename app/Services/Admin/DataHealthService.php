@@ -24,6 +24,7 @@ class DataHealthService
      *     usersWithoutAccount: array{total: int, active: int, signedIn: int},
      *     membershipsWithoutRole: int,
      *     payrollBlocked: Collection<int, object>,
+     *     payrollSingleApprover: Collection<int, object>,
      *     sharedPhones: int
      * }
      */
@@ -55,6 +56,7 @@ class DataHealthService
             ],
             'membershipsWithoutRole' => count($this->readiness->rolelessMemberships()),
             'payrollBlocked' => $this->payrollBlocked(),
+            'payrollSingleApprover' => $this->payrollSingleApprover(),
             'sharedPhones' => count($this->readiness->phoneCollisions()),
         ];
     }
@@ -68,6 +70,14 @@ class DataHealthService
                 ->orWhereExists(fn ($s) => $s->from('accounting_transactions as t')->whereColumn('t.account_id', 'a.id'))
                 ->orWhereExists(fn ($s) => $s->from('farms as f')->whereColumn('f.account_id', 'a.id')))
             ->orderBy('a.name')->get(['a.id', 'a.name', 'a.code']);
+    }
+
+    /** Accounts that generated payroll and have exactly one person who can authorize payments: "the generator cannot pay" is not enforced there. */
+    private function payrollSingleApprover(): Collection
+    {
+        return DB::table('payroll_runs as p')->join('accounts as a', 'a.id', '=', 'p.account_id')
+            ->whereRaw("(select count(distinct ua.user_id) from user_accounts ua join users u on u.id = ua.user_id join platform_role_permissions rp on rp.platform_role_id = ua.platform_role_id join platform_permissions pp on pp.id = rp.platform_permission_id where ua.account_id = p.account_id and ua.status = 'active' and u.status = 'active' and pp.code = 'payroll.approve') = 1")
+            ->groupBy('a.id', 'a.name', 'a.code')->orderBy('a.name')->selectRaw('a.id, a.name, a.code, count(*) as runs')->get();
     }
 
     /** Accounts that generated payroll but have nobody who can pay a payslip (`payroll.approve`). Payments stay disabled until decision D2. */

@@ -353,6 +353,7 @@ return [
         'charge_applies_to_all' => 'Aya mafaranga areba bose; uzimye ibyo kugira ngo ushyireho urutonde.',
         'period_too_long' => 'Igihe cy\'umushahara ntigishobora kurenza umwaka.',
         'nothing_to_pay' => 'Nta cyo kwishyura.',
+        'payroll_payments_disabled' => 'Kwishyura imishahara byahagaritswe na platform. Nta wandika ubwishyu ubu.',
         'payroll_separation_of_duties' => 'Uwakoze uru rutonde rw\'imishahara ntashobora no kurwishyura. Saba undi wemeza.',
         'payroll_overlap' => 'Hari utanga amata muri uyu mushahara ufite urupapuro rw\'igihe gihuriranye n\'iki. Utanga amata ntiyishyurwa kabiri.',
         'payslip_already_paid' => 'Uru rupapuro rwamaze kwishyurwa.',

@@ -74,6 +74,7 @@ return [
     'moderation' => 'Kugenzura umuryango',
     'members' => 'Abanyamuryango',
     'supplier_transfers' => 'Ihererekanya ry\'abatanga amata (rya kera)',
+    'payroll_switch' => 'Kwishyura imishahara',
     'role_requests' => 'Ubusabe bw\'uruhare',
     'platform_users' => 'Abakoresha',
     'platform_accounts' => 'Konti',

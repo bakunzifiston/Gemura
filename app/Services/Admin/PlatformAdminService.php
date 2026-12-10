@@ -5,6 +5,7 @@ namespace App\Services\Admin;
 use App\Enums\AccountMembershipStatus;
 use App\Enums\AccountStatus;
 use App\Enums\AccountType;
+use App\Enums\KycStatus;
 use App\Enums\LocationType;
 use App\Enums\MccOnboardingReviewStatus;
 use App\Enums\UserAccountStatus;
@@ -41,6 +42,31 @@ class PlatformAdminService
         $before = $target->status;
         $target->forceFill(['status' => $status, 'updated_by' => $actor->getKey()])->save();
         $this->audit->record('platform.user_status_changed', 'users', (string) $target->getKey(), $actor, ['from' => $before->value, 'to' => $status->value, 'reason' => trim($reason)]);
+    }
+
+    /**
+     * Records the outcome of an identity (KYC) review. Reads no ID number or photo: the reviewer's decision and reason only.
+     * Never your own, and a reason is always required.
+     *
+     * @throws ValidationException
+     */
+    public function setKycStatus(User $actor, User $target, KycStatus $status, string $reason): void
+    {
+        $this->reason($reason);
+
+        if ($target->getKey() === $actor->getKey()) {
+            $this->fail('user', 'self_status');
+        }
+
+        $before = $target->kyc_status;
+        $target->forceFill([
+            'kyc_status' => $status,
+            'kyc_verified_at' => $status === KycStatus::Verified ? now() : null,
+            'kyc_verified_by' => $status === KycStatus::Verified ? $actor->getKey() : null,
+            'kyc_rejection_reason' => $status === KycStatus::Rejected ? mb_substr(trim($reason), 0, 255) : null,
+            'updated_by' => $actor->getKey(),
+        ])->save();
+        $this->audit->record('platform.user_kyc_changed', 'users', (string) $target->getKey(), $actor, ['from' => $before->value, 'to' => $status->value, 'reason' => mb_substr(trim($reason), 0, 255)]);
     }
 
     public function setAccountStatus(User $actor, Account $account, AccountStatus $status, string $reason): void

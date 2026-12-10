@@ -36,10 +36,15 @@
     @endcan
     @can('pay', $record)
         <section class="mt-6 card p-4">
-            <form method="POST" action="{{ route('payslips.pay', $record) }}" class="flex flex-wrap items-end gap-3">@csrf
-                <div><label for="payment_date" class="label">{{ __('resources.payslips.fields.payment_date') }}</label><input id="payment_date" name="payment_date" type="datetime-local" class="input w-auto"></div>
-                <button class="btn btn-primary">{{ __('finance.payroll.pay') }}</button>
-            </form>
+            @if (app(\App\Services\Finance\PayrollPaymentSwitch::class)->isEnabled())
+                <p class="mb-3 text-sm text-slate-600">{{ __('finance.payroll.record_only_note') }}</p>
+                <form method="POST" action="{{ route('payslips.pay', $record) }}" class="flex flex-wrap items-end gap-3">@csrf
+                    <div><label for="payment_date" class="label">{{ __('resources.payslips.fields.payment_date') }}</label><input id="payment_date" name="payment_date" type="datetime-local" class="input w-auto"></div>
+                    <button class="btn btn-primary">{{ __('finance.payroll.pay') }}</button>
+                </form>
+            @else
+                <div role="status" class="alert alert-warning"><x-ui.icon name="lock" class="mt-0.5 size-5 shrink-0" /><span>{{ __('finance.payroll.payments_disabled') }}</span></div>
+            @endif
         </section>
     @endcan
 @endif

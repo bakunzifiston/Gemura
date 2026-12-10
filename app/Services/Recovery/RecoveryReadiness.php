@@ -43,7 +43,7 @@ class RecoveryReadiness
         $dbZone = (string) DB::selectOne('show timezone')->TimeZone;
         $appZone = (string) config('app.timezone');
         $same = (new \DateTimeZone($dbZone))->getOffset(new \DateTime('now', new \DateTimeZone('UTC'))) === (new \DateTimeZone($appZone))->getOffset(new \DateTime('now', new \DateTimeZone('UTC')));
-        $add('Database and application use the same timezone', $same ? 'pass' : 'fail', "database {$dbZone}, application {$appZone}. Decision required (see the business-rule decisions).");
+        $add('Database and application use the same timezone', $same ? 'pass' : 'fail', "database {$dbZone}, application {$appZone}. Both should be Africa/Kigali (owner decision, 10 December 2026).");
 
         $collisions = $this->phoneCollisions();
         $add('Phone numbers shared across users (sign-in resolves by password, never by guess)', $collisions === [] ? 'pass' : 'warn', count($collisions).' shared number(s). Users in a pair with the same password cannot sign in by phone until one changes it.');

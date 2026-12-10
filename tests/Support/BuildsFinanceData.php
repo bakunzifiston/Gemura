@@ -5,9 +5,22 @@ namespace Tests\Support;
 use App\Models\Account;
 use App\Models\ChartOfAccount;
 use App\Models\User;
+use App\Services\Finance\PayrollPaymentSwitch;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 trait BuildsFinanceData
 {
+    /** Turns the global payroll payment switch on (server setting plus the audited platform switch), as a platform administrator would. */
+    protected function enablePayrollPayments(): void
+    {
+        config(['finance.payroll_payments_enabled' => true]);
+        DB::table('audit_logs')->insert([
+            'id' => (string) Str::uuid(), 'entity_type' => 'payroll_payments_switch', 'entity_id' => 'payroll_payments',
+            'action' => PayrollPaymentSwitch::ACTION, 'changes' => json_encode(['from' => 'disabled', 'to' => 'enabled', 'reason' => 'test']), 'created_at' => now(),
+        ]);
+    }
+
     use BuildsDairyData;
 
     /** @return array<string, ChartOfAccount> */

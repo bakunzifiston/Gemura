@@ -352,6 +352,7 @@ return [
         'charge_applies_to_all' => 'This charge applies to all suppliers; switch that off to list suppliers.',
         'period_too_long' => 'A payroll period cannot be longer than one year.',
         'nothing_to_pay' => 'There is nothing to pay.',
+        'payroll_payments_disabled' => 'Payroll payments are switched off by the platform. Nobody can record a payment yet.',
         'payroll_separation_of_duties' => 'The person who generated this payroll run cannot also pay it. Ask a second approver.',
         'payroll_overlap' => 'A supplier in this run already has a payslip overlapping this period. A supplier cannot be paid twice for the same milk.',
         'payslip_already_paid' => 'This payslip has already been paid.',

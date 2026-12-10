@@ -26,6 +26,7 @@ class PayrollApprovalTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->enablePayrollPayments();
         [$mcc, $maker] = $this->dairyParty('Pay MCC', ['payroll.manage', 'payroll.approve', 'view_sales', 'view_suppliers']);
         $checker = $this->memberOf($mcc, ['payroll.view', 'payroll.approve', 'view_sales'], 'checker');
         [$farm] = $this->dairyParty('Farm', ['payroll.view', 'view_sales']);
@@ -46,8 +47,9 @@ class PayrollApprovalTest extends TestCase
         return $this->inAccount($this->w[$who], $this->w['mcc'])->post("/payslips/{$slip->id}/pay");
     }
 
-    public function test_by_default_the_person_who_generated_the_run_can_pay_it_as_before(): void
+    public function test_with_separation_off_the_person_who_generated_the_run_can_pay_it_as_before(): void
     {
+        config(['finance.payroll_separation_of_duties' => 'off']);
         $slip = $this->generate();
 
         $this->pay($slip, 'maker')->assertSessionHasNoErrors();

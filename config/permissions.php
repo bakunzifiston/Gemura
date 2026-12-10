@@ -64,6 +64,8 @@ return [
         'platform.community.moderate',
         // Review MCC onboarding submissions (contain personal data).
         'platform.onboarding.review',
+        // Turn the global payroll payment switch on or off (audited). Nobody else, including account administrators, can.
+        'platform.payroll.switch',
     ],
 
     // Legacy catalogue codes that map onto canonical ones. All other legacy

@@ -28,6 +28,7 @@ class PayrollTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->enablePayrollPayments();
         [$mcc, $mccUser] = $this->dairyParty('Pay MCC', ['payroll.manage', 'payroll.approve', 'payroll.export', 'loans.manage', 'view_sales', 'view_suppliers']);
         [$f1, $f1User] = $this->dairyParty('Farmer One', ['payroll.view', 'view_sales']);
         [$f2, $f2User] = $this->dairyParty('Farmer Two', ['payroll.view', 'view_sales']);

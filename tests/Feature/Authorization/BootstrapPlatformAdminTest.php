@@ -20,6 +20,13 @@ class BootstrapPlatformAdminTest extends TestCase
 
     private const PASSWORD = 'Str0ng!Passphrase#1';
 
+    /** The developer's real PLATFORM_ADMIN_* values in .env must never change what these tests prompt for. */
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['platform_admin' => ['first_name' => null, 'last_name' => null, 'email' => null, 'phone' => null]]);
+    }
+
     private function bootstrap(array $overrides = [])
     {
         $args = array_merge([

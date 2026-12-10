@@ -97,6 +97,8 @@ return [
             'prefix_indexes' => true,
             'search_path' => 'public',
             'sslmode' => env('DB_SSLMODE', 'prefer'),
+            // One clock: the session uses the application timezone, whatever the server default is.
+            'timezone' => env('DB_TIMEZONE', env('APP_TIMEZONE', 'Africa/Kigali')),
         ],
 
         // Read-only source of the production recovery import (a restored copy of the production backup).

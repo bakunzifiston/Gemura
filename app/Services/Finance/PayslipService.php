@@ -20,10 +20,19 @@ use Illuminate\Validation\ValidationException;
  */
 class PayslipService
 {
-    public function __construct(private readonly AuditLogger $audit, private readonly LoanService $loans, private readonly InventorySaleService $inventorySales) {}
+    public function __construct(private readonly AuditLogger $audit, private readonly LoanService $loans, private readonly InventorySaleService $inventorySales, private readonly PayrollPaymentSwitch $paymentSwitch, private readonly PayrollAuthority $authority) {}
 
+    /**
+     * Records that a payslip was paid (outside the application: no money moves here). Refused for everyone, accountants and system
+     * administrators included, while the global payment switch is off.
+     */
     public function pay(PayrollPayslip $payslip, ?string $date, User $user): PayrollPayslip
     {
+        if (! $this->paymentSwitch->isEnabled()) {
+            $this->audit->record('payroll.payment_refused', 'payroll_payslips', (string) $payslip->getKey(), $user, ['why' => 'payment_switch_off']);
+            $this->fail('payslip', 'payroll_payments_disabled');
+        }
+
         return DB::transaction(function () use ($payslip, $date, $user) {
             $payslip = $this->lockOwned($payslip);
 
@@ -35,7 +44,9 @@ class PayslipService
                 $this->fail('payslip', 'nothing_to_pay');
             }
 
-            if (config('finance.payroll_separation_of_duties') && $payslip->loadMissing('run')->run?->created_by === $user->getKey()) {
+            $run = $payslip->loadMissing('run')->run;
+
+            if ($run?->created_by === $user->getKey() && $this->authority->separationApplies((string) $run->account_id)) {
                 $this->fail('payslip', 'payroll_separation_of_duties');
             }
 
