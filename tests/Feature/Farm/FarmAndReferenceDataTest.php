@@ -135,6 +135,28 @@ class FarmAndReferenceDataTest extends TestCase
         $this->assertGreaterThanOrEqual(3, AuditLog::query()->where('user_id', $platform->id)->count());
     }
 
+    public function test_species_codes_and_names_are_unique_whatever_the_case(): void
+    {
+        $this->actingAs($this->platformUser());
+        $cattle = Species::query()->create(['code' => 'cattle', 'name' => 'Cattle', 'sort_order' => 10]);
+        Species::query()->create(['code' => 'goat', 'name' => 'Goats', 'sort_order' => 20]);
+
+        foreach (['CATTLE', 'Cattle', 'cattle', ' cattle '] as $code) {
+            $this->post('/platform/species', ['code' => $code, 'name' => 'Something new '.mt_rand(), 'sort_order' => 1])->assertSessionHasErrors('code');
+        }
+
+        foreach (['Cattle', 'cattle', ' CATTLE ', 'Goats'] as $name) {
+            $this->post('/platform/species', ['code' => 'sheep'.mt_rand(), 'name' => $name, 'sort_order' => 1])->assertSessionHasErrors('name');
+        }
+
+        $this->assertSame(2, Species::query()->count(), 'nothing was created');
+        $this->post('/platform/species', ['code' => 'sheep', 'name' => 'Sheep', 'sort_order' => 30])->assertSessionHasNoErrors();
+        $this->assertSame(3, Species::query()->count());
+
+        $this->put("/platform/species/{$cattle->id}", ['code' => 'cattle', 'name' => 'Cattle', 'sort_order' => 5, 'description' => 'edited'])->assertSessionHasNoErrors();
+        $this->put("/platform/species/{$cattle->id}", ['code' => 'GOAT', 'name' => 'Cattle', 'sort_order' => 5])->assertSessionHasErrors('code');
+    }
+
     public function test_species_and_breeds_in_use_are_protected(): void
     {
         $platform = $this->platformUser();

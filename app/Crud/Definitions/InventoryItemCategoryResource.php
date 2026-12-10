@@ -7,6 +7,7 @@ use App\Crud\Resource;
 use App\Models\InventoryItemCategory;
 use App\Services\Farm\DefaultResourceService;
 use App\Services\Finance\CatalogService;
+use Illuminate\Database\Eloquent\Model;
 
 class InventoryItemCategoryResource extends Resource
 {
@@ -42,6 +43,14 @@ class InventoryItemCategoryResource extends Resource
             Field::textarea('description'),
             Field::integer('sort_order', 0, 10000),
         ];
+    }
+
+    public function rules(?Model $record = null): array
+    {
+        $rules = parent::rules($record);
+        $rules['name'][] = $this->uniqueIgnoringCase('name', $record);
+
+        return $rules;
     }
 
     public function related(): array

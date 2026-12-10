@@ -56,6 +56,8 @@ class SpeciesResource extends Resource
     {
         $rules = parent::rules($record);
         $rules['code'][] = Rule::unique('species', 'code')->ignore($record?->getKey());
+        $rules['code'][] = $this->uniqueIgnoringCase('code', $record);
+        $rules['name'][] = $this->uniqueIgnoringCase('name', $record);
 
         return $rules;
     }

@@ -20,6 +20,12 @@ class ReferenceDataService extends DefaultResourceService
             $data['code'] = mb_strtoupper(trim($data['code']));
         }
 
+        if ($model instanceof Breed && filled($name = $data['name'] ?? $model->name)
+            && Breed::query()->where('species_id', $data['species_id'] ?? $model->species_id)->whereRaw('lower(trim(name)) = ?', [mb_strtolower(trim((string) $name))])
+                ->when($model->exists, fn ($q) => $q->whereKeyNot($model->getKey()))->exists()) {
+            $this->fail('name', 'breed_duplicate_name');
+        }
+
         if ($model instanceof Breed && ! $creating && isset($data['species_id']) && $data['species_id'] !== $model->species_id && $this->breedInUse($model)) {
             $this->fail('species_id', 'breed_in_use');
         }

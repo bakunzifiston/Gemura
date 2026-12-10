@@ -57,6 +57,7 @@ class BreedResource extends Resource
     {
         $rules = parent::rules($record);
         $rules['code'][] = Rule::unique('breeds', 'code')->ignore($record?->getKey());
+        $rules['code'][] = $this->uniqueIgnoringCase('code', $record);
 
         return $rules;
     }

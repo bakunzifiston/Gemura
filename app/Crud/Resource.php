@@ -3,6 +3,7 @@
 namespace App\Crud;
 
 use App\Services\Farm\DefaultResourceService;
+use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
@@ -210,6 +211,24 @@ abstract class Resource
         }
 
         return $rules;
+    }
+
+    /**
+     * A validation rule: no other record of this model may hold the same value in the column, ignoring case and surrounding spaces
+     * ("Jan 2026" and "jan 2026 " are the same). The record being edited is ignored.
+     */
+    protected function uniqueIgnoringCase(string $column, ?Model $record): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail) use ($column, $record): void {
+            $exists = is_string($value) && trim($value) !== '' && ($this->model())::query()
+                ->whereRaw("lower(trim({$column})) = ?", [mb_strtolower(trim($value))])
+                ->when($record !== null, fn ($q) => $q->whereKeyNot($record->getKey()))
+                ->exists();
+
+            if ($exists) {
+                $fail(__('validation.unique', ['attribute' => $attribute]));
+            }
+        };
     }
 
     public function routeName(string $action): string

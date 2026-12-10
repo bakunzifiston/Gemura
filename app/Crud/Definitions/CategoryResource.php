@@ -8,7 +8,6 @@ use App\Models\Category;
 use App\Services\Farm\DefaultResourceService;
 use App\Services\Finance\CatalogService;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\DB;
 
 class CategoryResource extends Resource
 {
@@ -40,6 +39,14 @@ class CategoryResource extends Resource
     public function fields(): array
     {
         return [Field::text('name')->required(), Field::textarea('description')];
+    }
+
+    public function rules(?Model $record = null): array
+    {
+        $rules = parent::rules($record);
+        $rules['name'][] = $this->uniqueIgnoringCase('name', $record);
+
+        return $rules;
     }
 
     public function service(): DefaultResourceService

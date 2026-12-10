@@ -52,7 +52,9 @@ class RewardsService
 
     public function grantReward(User $target, string $type, ?string $amount, ?int $points, ?string $description, User $staff): UserReward
     {
-        if (blank($type) || ($amount === null && $points === null)) {
+        $worth = ($amount !== null && bccomp($amount, '0', 2) > 0) || ($points !== null && $points > 0);
+
+        if (blank($type) || ! $worth) {
             $this->fail('reward_type', 'reward_invalid');
         }
 
@@ -77,12 +79,34 @@ class RewardsService
                 $this->fail('referred_id', 'referral_exists');
             }
 
+            if ($this->leadsBackTo($referrer->getKey(), $referred->getKey())) {
+                $this->fail('referred_id', 'referral_loop');
+            }
+
             $referral = (new UserReferral)->forceFill(['referrer_id' => $referrer->getKey(), 'referred_id' => $referred->getKey()]);
             $referral->save();
             $this->audit->record('rewards.referral_recorded', 'user_referrals', (string) $referral->getKey(), $staff);
 
             return $referral;
         });
+    }
+
+    /** Whether the referrer was (directly or through a chain) referred by this person: that would make a loop. */
+    private function leadsBackTo(string $referrerId, string $personId): bool
+    {
+        $seen = [];
+        $current = $referrerId;
+
+        while ($current !== null && ! in_array($current, $seen, true) && count($seen) < 50) {
+            if ($current === $personId) {
+                return true;
+            }
+
+            $seen[] = $current;
+            $current = UserReferral::withoutGlobalScopes()->where('referred_id', $current)->value('referrer_id');
+        }
+
+        return false;
     }
 
     private function fail(string $field, string $key): never

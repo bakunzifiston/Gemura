@@ -8,12 +8,13 @@ use App\Models\Account;
 use App\Models\Animal;
 use App\Models\Breed;
 use App\Models\ChartOfAccount;
-use App\Models\FeedPost;
 use App\Models\Farm;
+use App\Models\FeedPost;
 use App\Models\MccGateDelivery;
 use App\Models\MilkProduction;
-use App\Models\Order;
 use App\Models\MilkSale;
+use App\Models\Order;
+use App\Models\OrderItem;
 use App\Models\PlatformPermission;
 use App\Models\PlatformRole;
 use App\Models\Product;
@@ -129,7 +130,8 @@ class DemoSeeder extends Seeder
 
     private function farmData(Account $farm, User $owner): void
     {
-        $species = Species::query()->firstOrCreate(['code' => 'CATTLE'], ['name' => 'Cattle', 'sort_order' => 1]);
+        // Reuse the existing species whatever the case of its code (recovered data uses lowercase `cattle`): never create a second "Cattle".
+        $species = Species::query()->whereRaw('lower(code) = ?', ['cattle'])->first() ?? Species::query()->create(['code' => 'cattle', 'name' => 'Cattle', 'sort_order' => 10]);
         $breed = Breed::query()->firstOrCreate(['code' => 'FRIESIAN'], ['name' => 'Friesian', 'species_id' => $species->id]);
         Farm::query()->firstOrCreate(['account_id' => $farm->id, 'name' => 'Hillside Farm'], ['status' => 'active', 'location' => 'Nyagatare']);
 
@@ -175,7 +177,7 @@ class DemoSeeder extends Seeder
             foreach (['pending' => 2, 'delivered' => 5] as $status => $qty) {
                 $order = (new Order)->forceFill(['account_id' => $farm->id, 'seller_id' => $mcc->id, 'customer_id' => $farmer->id, 'status' => $status, 'total_amount' => bcmul((string) $qty, '28000.00', 2), 'shipping_address' => 'Nyagatare, Eastern Province']);
                 $order->save();
-                (new \App\Models\OrderItem)->forceFill(['order_id' => $order->id, 'product_id' => $meal->id, 'quantity' => $qty, 'price' => '28000.00'])->save();
+                (new OrderItem)->forceFill(['order_id' => $order->id, 'product_id' => $meal->id, 'quantity' => $qty, 'price' => '28000.00'])->save();
             }
         }
 

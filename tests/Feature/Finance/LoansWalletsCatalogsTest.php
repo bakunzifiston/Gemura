@@ -307,6 +307,25 @@ class LoansWalletsCatalogsTest extends TestCase
         $this->inAccount($mccUser, $mcc)->get('/platform/inventory-items')->assertForbidden();
     }
 
+    public function test_payroll_period_names_are_unique_whatever_the_case(): void
+    {
+        $this->actingAs($this->platformUser(['platform.chart_of_accounts.manage']));
+        $period = fn (array $p) => $this->post('/platform/payroll-periods', array_merge(['period_name' => 'Jan 2026', 'start_date' => '2026-01-01T00:00', 'end_date' => '2026-01-31T00:00', 'status' => 'draft'], $p));
+
+        $period([])->assertSessionHasNoErrors();
+
+        foreach (['Jan 2026', 'jan 2026', ' JAN 2026 '] as $name) {
+            $period(['period_name' => $name, 'start_date' => '2026-03-01T00:00', 'end_date' => '2026-03-31T00:00'])->assertSessionHasErrors('period_name');
+        }
+
+        $this->assertSame(1, PayrollPeriod::query()->count());
+        $period(['period_name' => 'Feb 2026', 'start_date' => '2026-02-01T00:00', 'end_date' => '2026-02-28T00:00'])->assertSessionHasNoErrors();
+
+        $jan = PayrollPeriod::query()->where('period_name', 'Jan 2026')->sole();
+        $this->put("/platform/payroll-periods/{$jan->id}", ['period_name' => 'Jan 2026', 'start_date' => '2026-01-01T00:00', 'end_date' => '2026-01-31T00:00', 'status' => 'open'])->assertSessionHasNoErrors();
+        $this->put("/platform/payroll-periods/{$jan->id}", ['period_name' => 'feb 2026', 'start_date' => '2026-01-01T00:00', 'end_date' => '2026-01-31T00:00', 'status' => 'open'])->assertSessionHasErrors('period_name');
+    }
+
     public function test_payroll_periods_cannot_overlap_and_are_protected_while_used(): void
     {
         $platform = $this->platformUser(['platform.chart_of_accounts.manage']);

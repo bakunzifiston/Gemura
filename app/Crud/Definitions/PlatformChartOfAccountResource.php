@@ -63,6 +63,7 @@ class PlatformChartOfAccountResource extends Resource
     {
         $rules = parent::rules($record);
         $rules['code'][] = Rule::unique('chart_of_accounts', 'code')->ignore($record?->getKey());
+        $rules['code'][] = $this->uniqueIgnoringCase('code', $record);
 
         return $rules;
     }

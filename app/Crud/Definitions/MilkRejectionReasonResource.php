@@ -51,6 +51,7 @@ class MilkRejectionReasonResource extends Resource
     {
         $rules = parent::rules($record);
         $rules['name'][] = Rule::unique('milk_rejection_reasons', 'name')->ignore($record?->getKey());
+        $rules['name'][] = $this->uniqueIgnoringCase('name', $record);
 
         return $rules;
     }

@@ -7,6 +7,7 @@ use App\Crud\Resource;
 use App\Models\PayrollPeriod;
 use App\Services\Farm\DefaultResourceService;
 use App\Services\Finance\CatalogService;
+use Illuminate\Database\Eloquent\Model;
 
 class PayrollPeriodResource extends Resource
 {
@@ -48,6 +49,14 @@ class PayrollPeriodResource extends Resource
             Field::datetime('end_date')->required(),
             Field::choice('status', ['draft', 'open', 'closed'])->required()->default('draft'),
         ];
+    }
+
+    public function rules(?Model $record = null): array
+    {
+        $rules = parent::rules($record);
+        $rules['period_name'][] = $this->uniqueIgnoringCase('period_name', $record);
+
+        return $rules;
     }
 
     public function service(): DefaultResourceService

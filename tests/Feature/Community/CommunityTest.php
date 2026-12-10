@@ -8,17 +8,21 @@ use App\Models\FeedInteraction;
 use App\Models\FeedPost;
 use App\Models\FeedStory;
 use App\Models\Notification;
+use App\Models\Order;
 use App\Models\Product;
 use App\Models\User;
 use App\Models\UserBookmark;
 use App\Models\UserPoint;
 use App\Models\UserReferral;
 use App\Models\UserReward;
+use App\Services\Community\FeedService;
+use App\Services\Community\RewardsService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Tests\Support\BuildsDairyData;
 use Tests\TestCase;
 
@@ -279,7 +283,7 @@ class CommunityTest extends TestCase
         $this->assertSame(1, $this->unscoped(fn () => Notification::query()->where('user_id', $seller->id)->count()));
         $this->assertSame(0, $this->unscoped(fn () => Notification::query()->where('user_id', $buyer->id)->count()));
 
-        $order = $this->unscoped(fn () => \App\Models\Order::query()->sole());
+        $order = $this->unscoped(fn () => Order::query()->sole());
         $this->inAccount($seller, $shop)->post("/orders/{$order->id}/transition", ['to' => 'accept']);
         $this->assertSame(1, $this->unscoped(fn () => Notification::query()->where('user_id', $buyer->id)->count()));
     }
@@ -360,5 +364,53 @@ class CommunityTest extends TestCase
         foreach (['/community', '/community/stories', '/community/bookmarks', '/notifications', '/rewards'] as $url) {
             $this->actingAs($this->alice)->withSession(['locale' => 'rw'])->get($url)->assertOk();
         }
+    }
+
+    public function test_editing_a_post_keeps_the_tags_typed_in_the_hashtag_box_and_drops_tags_removed_from_the_text(): void
+    {
+        $author = $this->makeUser();
+        $feed = app(FeedService::class);
+        $post = $feed->createPost($author, 'Fresh milk #price today', null, '#maize #dairy', null, []);
+        $this->assertSame('#maize #dairy #price', $post->hashtags);
+
+        $feed->updatePost($post->fresh(), $author, 'Fresh milk #market today');
+        $this->assertSame('#maize #dairy #market', $post->fresh()->hashtags, 'box tags stay, the removed text tag goes, the new one is added');
+
+        $feed->updatePost($post->fresh(), $author, 'No tags in the text now');
+        $this->assertSame('#maize #dairy', $post->fresh()->hashtags);
+    }
+
+    public function test_a_referral_cannot_loop_back_and_a_reward_must_be_worth_something(): void
+    {
+        $staff = $this->platformUser(['platform.community.moderate']);
+        $rewards = app(RewardsService::class);
+        [$a, $b, $c] = [$this->makeUser(), $this->makeUser(), $this->makeUser()];
+
+        $rewards->recordReferral($a, $b, $staff);
+        $rewards->recordReferral($b, $c, $staff);
+
+        foreach ([[$b, $a], [$c, $a], [$c, $b]] as [$referrer, $referred]) {
+            try {
+                $rewards->recordReferral($referrer, $referred, $staff);
+                $this->fail('a referral loop must be refused');
+            } catch (ValidationException $e) {
+                $this->assertArrayHasKey('referred_id', $e->errors());
+            }
+        }
+
+        $this->assertSame(2, UserReferral::withoutGlobalScopes()->count());
+
+        foreach ([[null, null], ['0', null], ['0.00', 0], [null, 0]] as [$amount, $points]) {
+            try {
+                $rewards->grantReward($a, 'gift', $amount, $points, null, $staff);
+                $this->fail('an empty reward must be refused');
+            } catch (ValidationException $e) {
+                $this->assertArrayHasKey('reward_type', $e->errors());
+            }
+        }
+
+        $rewards->grantReward($a, 'gift', '10.00', null, null, $staff);
+        $rewards->grantReward($a, 'bonus', null, 50, null, $staff);
+        $this->assertSame(2, UserReward::withoutGlobalScopes()->count());
     }
 }

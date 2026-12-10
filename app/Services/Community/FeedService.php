@@ -5,7 +5,6 @@ namespace App\Services\Community;
 use App\Enums\FeedPostStatus;
 use App\Enums\FeedStoryStatus;
 use App\Enums\InteractionType;
-use App\Enums\NotificationType;
 use App\Models\Category;
 use App\Models\FeedComment;
 use App\Models\FeedInteraction;
@@ -72,7 +71,12 @@ class FeedService
     public function updatePost(FeedPost $post, User $user, string $content): FeedPost
     {
         $this->ownActivePost($post, $user);
-        $post->forceFill(['content' => trim($content), 'hashtags' => $this->hashtags($content), 'updated_by' => $user->getKey()])->save();
+
+        // Tags typed in the separate hashtag box are kept; tags that were written in the text go away when the author removes them.
+        $boxTags = array_diff(explode(' ', (string) $post->hashtags), explode(' ', (string) $this->hashtags($post->content)));
+        $tags = $this->hashtags(implode(' ', $boxTags).' '.trim($content));
+
+        $post->forceFill(['content' => trim($content), 'hashtags' => $tags, 'updated_by' => $user->getKey()])->save();
         $this->audit->record('feed.post_edited', 'feed_posts', (string) $post->getKey(), $user);
 
         return $post;
