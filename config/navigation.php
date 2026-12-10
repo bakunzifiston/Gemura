@@ -135,7 +135,6 @@ return [
         [
             'label' => 'nav.groups.platform',
             'items' => [
-                ['label' => 'nav.platform_dashboard', 'route' => 'platform.dashboard', 'match' => 'platform.dashboard', 'can' => 'platform.accounts.view'],
                 ['label' => 'nav.platform_users', 'route' => 'platform.users.index', 'match' => 'platform.users.', 'can' => 'platform.users.view'],
                 ['label' => 'nav.payroll_switch', 'route' => 'platform.payroll-switch.show', 'match' => 'platform.payroll-switch.', 'can' => 'platform.payroll.switch'],
                 ['label' => 'nav.role_requests', 'route' => 'platform.role-requests.index', 'match' => 'platform.role-requests.', 'can' => 'platform.users.manage'],
